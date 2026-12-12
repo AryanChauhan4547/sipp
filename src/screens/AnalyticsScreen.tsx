@@ -1,30 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Canvas, RoundedRect } from '@shopify/react-native-skia';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { GlassCard } from '../components/GlassCard';
+import { HydrationBarChart } from '../components/HydrationBarChart';
 import { useHydrationStore } from '../store/hydrationStore';
-import type { DailyHistory, HydrationLog } from '../store/hydrationMath';
+import { aggregateHistory, calculateStreak, type HydrationLog } from '../store/hydrationMath';
 import { useSippTheme } from '../theme/colors';
-
-function ChartBar({ item, index, count, maxValue, goal, width, height, color, muted }: {
-  item: DailyHistory; index: number; count: number; maxValue: number; goal: number; width: number; height: number; color: string; muted: string;
-}) {
-  const fraction = Math.min(1, item.intakeMl / maxValue);
-  const barWidth = Math.max(4, (width - (count - 1) * 7) / count);
-  const x = index * (barWidth + 7);
-  const barHeight = Math.max(item.intakeMl > 0 ? 5 : 2, height * fraction);
-  const top = height - barHeight;
-  const animatedTop = useSharedValue(height);
-  const animatedHeight = useSharedValue(0);
-  const value = useMemo(() => ({ x, barWidth, top, barHeight, height }), [barHeight, barWidth, height, top, x]);
-  useEffect(() => {
-    animatedTop.value = withTiming(value.top, { duration: 540 });
-    animatedHeight.value = withTiming(value.barHeight, { duration: 540 });
-  }, [animatedHeight, animatedTop, value]);
-  return <RoundedRect x={x} y={animatedTop} width={barWidth} height={animatedHeight} r={Math.min(5, barWidth / 2)} color={item.intakeMl === 0 ? `${muted}44` : item.goalMet ? '#54D6B5' : color} />;
-}
 
 function LogRow({ log, onDelete }: { log: HydrationLog; onDelete: () => void }) {
   const theme = useSippTheme();
@@ -52,8 +34,8 @@ export function AnalyticsScreen() {
   const goal = useHydrationStore((state) => state.dailyGoalMl);
   const logs = useHydrationStore((state) => state.logs);
   const deleteLog = useHydrationStore((state) => state.deleteLog);
-  const streak = useHydrationStore((state) => state.getStreak());
-  const history = useHydrationStore((state) => state.getHistory()).slice(-period);
+  const streak = useMemo(() => calculateStreak(logs, goal), [goal, logs]);
+  const history = useMemo(() => aggregateHistory(logs, goal, new Date(), 30).slice(-period), [goal, logs, period]);
   const [chartWidth, setChartWidth] = useState(310);
   const avg = Math.round(history.reduce((sum, item) => sum + item.intakeMl, 0) / Math.max(1, history.length));
   const peak = Math.max(goal, ...history.map((item) => item.intakeMl));
@@ -71,9 +53,7 @@ export function AnalyticsScreen() {
       </View>
       <View onLayout={(event) => setChartWidth(event.nativeEvent.layout.width)} style={styles.chartArea}>
         <View style={[styles.goalMarker, { top: 132 * (1 - goal / (peak * 1.1)) + 9 }]}><View style={[styles.goalRule, { borderColor: theme.inkFaint }]} /><Text style={[styles.goalText, { color: theme.inkMuted }]}>{goal / 1000}L goal</Text></View>
-        <Canvas style={{ width: chartWidth, height: 150 }}>
-          {history.map((item, index) => <ChartBar key={item.date} item={item} index={index} count={history.length} maxValue={peak * 1.1} goal={goal} width={chartWidth} height={132} color={theme.accent} muted={theme.inkFaint} />)}
-        </Canvas>
+        <HydrationBarChart history={history} maxValue={peak * 1.1} width={chartWidth} height={132} color={theme.accent} muted={theme.inkFaint} />
       </View>
       <View style={styles.chartLabels}>{history.filter((_, index) => period === 7 || index % 5 === 0 || index === history.length - 1).map((item) => <Text key={item.date} style={[styles.chartLabel, { color: theme.inkMuted }]}>{new Date(`${item.date}T12:00:00`).toLocaleDateString(undefined, { weekday: period === 7 ? 'short' : undefined, day: period === 30 ? 'numeric' : undefined })}</Text>)}</View>
       <View style={[styles.chartLegend, { borderTopColor: theme.line }]}><View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: theme.accent }]} /><Text style={[styles.legendText, { color: theme.inkMuted }]}>Intake</Text></View><View style={styles.legendItem}><View style={[styles.legendDash, { borderColor: theme.inkFaint }]} /><Text style={[styles.legendText, { color: theme.inkMuted }]}>Daily goal</Text></View><Text style={[styles.average, { color: theme.ink }]}>Avg <Text style={{ color: theme.accent }}>{avg.toLocaleString()} ml</Text></Text></View>

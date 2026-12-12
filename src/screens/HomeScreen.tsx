@@ -6,7 +6,6 @@ import * as Haptics from 'expo-haptics';
 import { DRINK_TYPES, type DrinkType } from '../store/hydrationMath';
 import { useHydrationStore } from '../store/hydrationStore';
 import { DRINK_GRADIENTS, useSippTheme } from '../theme/colors';
-import { GlassCard } from '../components/GlassCard';
 import { LiquidHeroCanvas } from '../components/LiquidHeroCanvas';
 import { RollingOdometer } from '../components/RollingOdometer';
 

@@ -1,12 +1,25 @@
+import { useEffect } from 'react';
 import { Tabs } from 'expo-router';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StatusBar } from 'expo-status-bar';
 import type { ColorValue } from 'react-native';
 import { Text } from 'react-native';
 import { useSippTheme } from '../theme/colors';
+import { subscribeToForegroundNotificationActions, subscribeToHydrationNotificationUpdates } from '../services/notifications';
+import { subscribeToLiveActivityUpdates } from '../services/liveActivitySync';
 
 export default function RootLayout() {
   const theme = useSippTheme();
+  useEffect(() => {
+    const unsubscribeStore = subscribeToHydrationNotificationUpdates();
+    const unsubscribeEvents = subscribeToForegroundNotificationActions();
+    const unsubscribeLiveActivity = subscribeToLiveActivityUpdates();
+    return () => {
+      unsubscribeStore();
+      unsubscribeEvents();
+      unsubscribeLiveActivity();
+    };
+  }, []);
   return <GestureHandlerRootView style={{ flex: 1, backgroundColor: theme.background }}>
     <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
     <Tabs screenOptions={{

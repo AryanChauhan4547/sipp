@@ -1,0 +1,81 @@
+import { requireOptionalNativeModule } from 'expo';
+import { Platform } from 'react-native';
+
+export interface LiveActivitySnapshot {
+  currentMl: number;
+  goalMl: number;
+  nextReminderEpochMs: number | null;
+}
+
+export interface PendingHydrationLog {
+  id: string;
+  drinkType: 'Water' | 'Milk' | 'Electrolytes' | 'Tea' | 'Coffee';
+  amountMl: number;
+  loggedAt: string;
+}
+
+interface SippLiveActivityNativeModule {
+  isAvailable(): Promise<boolean>;
+  start(currentMl: number, goalMl: number, nextReminderEpochMs: number | null): Promise<string | null>;
+  update(currentMl: number, goalMl: number, nextReminderEpochMs: number | null): Promise<boolean>;
+  end(): Promise<void>;
+  getPendingHydrationLogs(): string;
+  acknowledgePendingHydrationLogs(ids: string[]): void;
+}
+
+const nativeModule = Platform.OS === 'ios'
+  ? requireOptionalNativeModule<SippLiveActivityNativeModule>('SippLiveActivity')
+  : null;
+
+export const liveActivityBridge = {
+  isAvailable: async (): Promise<boolean> => {
+    if (!nativeModule) return false;
+    try {
+      return await nativeModule.isAvailable();
+    } catch {
+      return false;
+    }
+  },
+
+  start: async (snapshot: LiveActivitySnapshot): Promise<string | null> => {
+    if (!nativeModule) return null;
+    return nativeModule.start(snapshot.currentMl, snapshot.goalMl, snapshot.nextReminderEpochMs);
+  },
+
+  update: async (snapshot: LiveActivitySnapshot): Promise<boolean> => {
+    if (!nativeModule) return false;
+    return nativeModule.update(snapshot.currentMl, snapshot.goalMl, snapshot.nextReminderEpochMs);
+  },
+
+  end: async (): Promise<void> => {
+    if (nativeModule) await nativeModule.end();
+  },
+
+  getPendingLogs: (): PendingHydrationLog[] => {
+    if (!nativeModule) return [];
+    let decoded: unknown;
+    try {
+      decoded = JSON.parse(nativeModule.getPendingHydrationLogs()) as unknown;
+    } catch {
+      return [];
+    }
+    if (!Array.isArray(decoded)) return [];
+    return decoded.filter(isPendingHydrationLog);
+  },
+
+  acknowledgePendingLogs: (ids: string[]): void => {
+    nativeModule?.acknowledgePendingHydrationLogs(ids);
+  },
+};
+
+function isPendingHydrationLog(value: unknown): value is PendingHydrationLog {
+  if (typeof value !== 'object' || value === null) return false;
+  const candidate = value as Record<string, unknown>;
+  return typeof candidate.id === 'string'
+    && ['Water', 'Milk', 'Electrolytes', 'Tea', 'Coffee'].includes(String(candidate.drinkType))
+    && typeof candidate.amountMl === 'number'
+    && Number.isFinite(candidate.amountMl)
+    && candidate.amountMl > 0
+    && typeof candidate.loggedAt === 'string'
+    && Number.isFinite(Date.parse(candidate.loggedAt));
+}

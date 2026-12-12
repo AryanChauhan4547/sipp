@@ -1,9 +1,11 @@
-import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 import { GlassCard } from '../components/GlassCard';
 import { useHydrationStore } from '../store/hydrationStore';
 import { useSippTheme } from '../theme/colors';
 import type { HydrationState } from '../store/hydrationStore';
+import { getExactAlarmPermissionState, openExactAlarmSettings, requestReminderPermission } from '../services/notifications';
 
 const INTERVALS = [30, 45, 60, 90, 120] as const;
 type TimeKey = 'quietHoursStart' | 'quietHoursEnd';
@@ -18,10 +20,30 @@ export function SettingsScreen() {
   const preference = useHydrationStore((state) => state.theme);
   const [goalDraft, setGoalDraft] = useState(String(goal));
   const [timeTarget, setTimeTarget] = useState<TimeKey | null>(null);
+  const [exactAlarmEnabled, setExactAlarmEnabled] = useState<boolean | null>(null);
   const goalValue = Number(goalDraft);
   const saveGoal = () => {
-    if (Number.isFinite(goalValue) && goalValue >= 500 && goalValue <= 10000) setGoal(Math.round(goalValue / 100) * 100);
-    else setGoalDraft(String(goal));
+    if (Number.isFinite(goalValue) && goalValue >= 500 && goalValue <= 10000) {
+      const nextGoal = Math.round(goalValue / 100) * 100;
+      setGoal(nextGoal);
+      setGoalDraft(String(nextGoal));
+    } else {
+      setGoalDraft(String(goal));
+    }
+  };
+  const refreshExactAlarmPermission = useCallback(() => {
+    if (Platform.OS === 'android') {
+      void getExactAlarmPermissionState().then(setExactAlarmEnabled).catch(() => setExactAlarmEnabled(false));
+    }
+  }, []);
+  useFocusEffect(refreshExactAlarmPermission);
+  const changeRemindersEnabled = async (enabled: boolean) => {
+    if (!enabled) {
+      setReminders({ enabled: false });
+      return;
+    }
+    const granted = await requestReminderPermission();
+    setReminders({ enabled: granted });
   };
 
   return <ScrollView style={[styles.page, { backgroundColor: theme.background }]} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
@@ -40,7 +62,17 @@ export function SettingsScreen() {
 
     <Text style={[styles.section, { color: theme.inkMuted }]}>REMINDERS</Text>
     <GlassCard style={styles.card}>
-      <SettingToggle title="Gentle reminders" hint="A little nudge through the day" value={reminders.enabled} onValueChange={(value) => setReminders({ enabled: value })} />
+      <SettingToggle title="Gentle reminders" hint="A little nudge through the day" value={reminders.enabled} onValueChange={(value) => { void changeRemindersEnabled(value); }} />
+      {Platform.OS === 'android' && exactAlarmEnabled === false ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => { void openExactAlarmSettings().then(refreshExactAlarmPermission); }}
+          style={[styles.exactAlarmPrompt, { backgroundColor: theme.accentSoft, borderColor: theme.line }]}
+        >
+          <Text style={[styles.exactAlarmTitle, { color: theme.ink }]}>Allow precise reminders</Text>
+          <Text style={[styles.itemHint, { color: theme.inkMuted }]}>Exact alarms are off. Sipp can still schedule approximate reminders; open Android settings to enable precise timing.</Text>
+        </Pressable>
+      ) : null}
       <View style={[styles.separator, { backgroundColor: theme.line }]} />
       <Text style={[styles.itemTitle, { color: theme.ink, marginBottom: 12 }]}>Remind me every</Text>
       <View style={styles.intervalRow}>{INTERVALS.map((minutes) => <Pressable key={minutes} onPress={() => setReminders({ intervalMinutes: minutes })} style={[styles.interval, { borderColor: reminders.intervalMinutes === minutes ? theme.accent : theme.line, backgroundColor: reminders.intervalMinutes === minutes ? theme.accentSoft : theme.surfaceRaised }]}><Text style={[styles.intervalText, { color: reminders.intervalMinutes === minutes ? theme.accent : theme.inkMuted }]}>{minutes < 60 ? `${minutes}m` : `${minutes / 60}h`}</Text></Pressable>)}</View>
@@ -91,7 +123,7 @@ function formatTime(time: string): string {
 
 const styles = StyleSheet.create({
   page: { flex: 1 }, content: { paddingHorizontal: 22, paddingTop: 22, paddingBottom: 36 }, header: { marginBottom: 23 }, eyebrow: { fontSize: 10, letterSpacing: 1.7, fontWeight: '700', marginBottom: 6 }, title: { fontSize: 32, fontWeight: '700', letterSpacing: -1.1 }, section: { fontSize: 10, letterSpacing: 1.2, fontWeight: '700', marginLeft: 4, marginBottom: 9, marginTop: 7 }, card: { marginBottom: 16 }, goalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, itemTitle: { fontSize: 14, fontWeight: '600' }, itemHint: { fontSize: 11, marginTop: 4 }, goalUnit: { fontSize: 12, fontWeight: '700' },
-  goalInputRow: { flexDirection: 'row', gap: 9, alignItems: 'center', marginTop: 17 }, step: { width: 46, height: 48, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center' }, stepText: { fontSize: 21 }, goalInput: { height: 48, borderRadius: 15, borderWidth: 1, flex: 1, textAlign: 'center', fontSize: 19, fontWeight: '700', fontVariant: ['tabular-nums'] }, goalPresets: { flexDirection: 'row', gap: 7, marginTop: 12 }, preset: { borderRadius: 11, paddingVertical: 7, paddingHorizontal: 12, borderWidth: 1 }, presetText: { fontSize: 11, fontWeight: '600' },
+  goalInputRow: { flexDirection: 'row', gap: 9, alignItems: 'center', marginTop: 17 }, step: { width: 46, height: 48, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center' }, stepText: { fontSize: 21 }, goalInput: { height: 48, borderRadius: 15, borderWidth: 1, flex: 1, textAlign: 'center', fontSize: 19, fontWeight: '700', fontVariant: ['tabular-nums'] }, goalPresets: { flexDirection: 'row', gap: 7, marginTop: 12 }, preset: { borderRadius: 11, paddingVertical: 7, paddingHorizontal: 12, borderWidth: 1 }, presetText: { fontSize: 11, fontWeight: '600' }, exactAlarmPrompt: { borderWidth: 1, borderRadius: 14, padding: 12, marginTop: 12 }, exactAlarmTitle: { fontSize: 12, fontWeight: '700', marginBottom: 4 },
   toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 49 }, toggleText: { flex: 1, paddingRight: 8 }, separator: { height: StyleSheet.hairlineWidth, marginVertical: 14 }, intervalRow: { flexDirection: 'row', gap: 7 }, interval: { flex: 1, height: 38, borderWidth: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }, intervalText: { fontSize: 11, fontWeight: '700' }, timeRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 11 }, timeButton: { flex: 1, borderWidth: 1, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 12 }, timeLabel: { fontSize: 9, fontWeight: '700', letterSpacing: 0.8 }, timeValue: { marginTop: 5, fontSize: 15, fontWeight: '700' }, timeDash: { fontSize: 16 },
   themeRow: { flexDirection: 'row', borderRadius: 16, padding: 4, marginTop: 17 }, themeOption: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 12, paddingVertical: 10 }, themeIcon: { fontSize: 15, marginBottom: 3 }, themeText: { fontSize: 10, fontWeight: '600' }, footer: { textAlign: 'center', marginTop: 10, fontSize: 9, fontWeight: '700', letterSpacing: 1.5 },
   modalRoot: { flex: 1, justifyContent: 'flex-end' }, scrim: { ...StyleSheet.absoluteFill, backgroundColor: '#0009' }, timeSheet: { maxHeight: '72%', borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 23, paddingTop: 19, paddingBottom: 25 }, timeSheetTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 13 }, sheetTitle: { fontSize: 20, fontWeight: '700' }, sheetDone: { fontSize: 14, fontWeight: '700', padding: 6 }, timeOptions: { maxHeight: 470 }, timeOption: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 12, borderRadius: 12 }, timeOptionText: { fontSize: 14, fontWeight: '500' },

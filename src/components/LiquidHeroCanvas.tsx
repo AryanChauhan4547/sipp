@@ -20,17 +20,17 @@ export function LiquidHeroCanvas({ progress, colors, bubbleKey, celebrationKey }
   const tiltY = useSharedValue(0);
   const width = useSharedValue(400);
   const height = useSharedValue(760);
-  const bubbleStart = useSharedValue(0);
-  const celebrationStart = useSharedValue(0);
+  const bubbleStart = useSharedValue(-100_000);
+  const celebrationStart = useSharedValue(-100_000);
 
   useEffect(() => {
     fill.value = withSpring(Math.max(0, Math.min(1, progress)), { damping: 19, stiffness: 62, mass: 1.1 });
   }, [fill, progress]);
   useEffect(() => {
-    bubbleStart.value = clock.value;
+    if (bubbleKey > 0) bubbleStart.value = clock.value;
   }, [bubbleKey, bubbleStart, clock]);
   useEffect(() => {
-    celebrationStart.value = clock.value;
+    if (celebrationKey > 0) celebrationStart.value = clock.value;
   }, [celebrationKey, celebrationStart, clock]);
   useEffect(() => {
     let mounted = true;
@@ -58,11 +58,12 @@ export function LiquidHeroCanvas({ progress, colors, bubbleKey, celebrationKey }
     'worklet';
     const w = width.value;
     const h = height.value;
-    const level = h * (1 - fill.value) + tiltY.value;
+    const wetness = Math.min(1, fill.value * 4);
+    const level = h * (1 - fill.value) + tiltY.value * wetness;
     path.moveTo(0, h);
     path.lineTo(0, level);
     for (let x = 0; x <= w + 8; x += 8) {
-      const y = level + Math.sin(x / 47 + clock.value / 850) * 11 + Math.sin(x / 101 - clock.value / 1300) * 5 + tiltX.value * (x / w - 0.5);
+      const y = level + (Math.sin(x / 47 + clock.value / 850) * 11 + Math.sin(x / 101 - clock.value / 1300) * 5 + tiltX.value * (x / w - 0.5)) * wetness;
       path.lineTo(x, y);
     }
     path.lineTo(w, h);
@@ -72,11 +73,12 @@ export function LiquidHeroCanvas({ progress, colors, bubbleKey, celebrationKey }
     'worklet';
     const w = width.value;
     const h = height.value;
-    const level = h * (1 - fill.value) + 16 + tiltY.value * 0.72;
+    const wetness = Math.min(1, fill.value * 4);
+    const level = h * (1 - fill.value) + 16 + tiltY.value * 0.72 * wetness;
     path.moveTo(0, h);
     path.lineTo(0, level);
     for (let x = 0; x <= w + 8; x += 8) {
-      const y = level + Math.sin(x / 55 - clock.value / 970 + 1.2) * 9 + Math.sin(x / 127 + clock.value / 1500) * 5 + tiltX.value * (x / w - 0.5);
+      const y = level + (Math.sin(x / 55 - clock.value / 970 + 1.2) * 9 + Math.sin(x / 127 + clock.value / 1500) * 5 + tiltX.value * (x / w - 0.5)) * wetness;
       path.lineTo(x, y);
     }
     path.lineTo(w, h);

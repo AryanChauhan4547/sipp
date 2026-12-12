@@ -30,7 +30,13 @@ const config: ExpoConfig = {
       monochromeImage: './assets/android-icon-monochrome.png',
       backgroundColor: '#E6F4EF',
     },
-    permissions: [],
+    permissions: [
+      'android.permission.POST_NOTIFICATIONS',
+      'android.permission.SCHEDULE_EXACT_ALARM',
+      'android.permission.RECEIVE_BOOT_COMPLETED',
+      'android.permission.VIBRATE',
+      'android.permission.FOREGROUND_SERVICE',
+    ],
   },
   plugins: [
     'expo-dev-client',
@@ -46,7 +52,8 @@ const config: ExpoConfig = {
         dark: { backgroundColor: '#123431' },
       },
     ],
-    './plugins/with-sipp-native',
+    './plugins/withIosLiveActivity',
+    './plugins/withAndroidHydration',
   ],
 };
 

@@ -27,6 +27,7 @@ describe('hydration store', () => {
       quietHoursEnabled: true,
       quietHoursStart: '22:00',
       quietHoursEnd: '07:00',
+      autoPauseAtGoal: true,
     });
   });
 
@@ -48,6 +49,20 @@ describe('hydration store', () => {
     const removableId = useHydrationStore.getState().addDrink('Coffee', 200, timestamp);
     useHydrationStore.getState().deleteLog(removableId);
     expect(useHydrationStore.getState().logs).toHaveLength(0);
+  });
+
+  it('imports shared quick-log events idempotently and recalculates hydration', () => {
+    const imported = {
+      id: 'app-intent-quick-log-1',
+      drinkType: 'Milk' as const,
+      amountMl: 250,
+      hydrationMl: 250,
+      loggedAt: new Date(2026, 11, 12, 10).toISOString(),
+    };
+    useHydrationStore.getState().importDrink(imported);
+    useHydrationStore.getState().importDrink(imported);
+
+    expect(useHydrationStore.getState().logs).toEqual([{ ...imported, hydrationMl: 275 }]);
   });
 
   it('updates goals, reminder intervals, theme, and exposes 30-day history and streaks', () => {

@@ -5,6 +5,7 @@ import {
   aggregateHistory,
   calculateHydration,
   calculateStreak,
+  DRINK_TYPES,
   getDailyIntake,
   shouldSendReminder,
   type DrinkType,
@@ -29,6 +30,7 @@ export interface HydrationState {
   reminders: ReminderSettings;
   theme: 'light' | 'dark' | 'system';
   addDrink: (drinkType: DrinkType, amountMl: number, loggedAt?: Date) => string;
+  importDrink: (log: HydrationLog) => void;
   deleteLog: (id: string) => void;
   undoLastLog: () => HydrationLog | undefined;
   setDailyGoal: (goalMl: number) => void;
@@ -66,6 +68,27 @@ export const useHydrationStore = create<HydrationState>()(
         };
         set((state) => ({ logs: [...state.logs, log] }));
         return log.id;
+      },
+      importDrink: (incomingLog) => {
+        if (!incomingLog.id.trim() || !Number.isFinite(Date.parse(incomingLog.loggedAt))) {
+          throw new RangeError('Imported hydration log requires an id and valid timestamp.');
+        }
+        if (!(incomingLog.drinkType in DRINK_TYPES)) {
+          throw new RangeError('Imported hydration log has an unsupported drink type.');
+        }
+        const amountMl = Math.round(incomingLog.amountMl);
+        const hydrationMl = calculateHydration(amountMl, incomingLog.drinkType);
+        set((state) => {
+          if (state.logs.some((log) => log.id === incomingLog.id)) return state;
+          return {
+            logs: [...state.logs, {
+              ...incomingLog,
+              amountMl,
+              hydrationMl,
+              loggedAt: new Date(incomingLog.loggedAt).toISOString(),
+            }],
+          };
+        });
       },
       deleteLog: (id) => set((state) => ({ logs: state.logs.filter((log) => log.id !== id) })),
       undoLastLog: () => {
