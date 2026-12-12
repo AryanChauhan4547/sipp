@@ -1,0 +1,50 @@
+import type { ExpoConfig } from 'expo/config';
+
+const config: ExpoConfig = {
+  name: 'Sipp',
+  slug: 'sipp',
+  version: '1.0.0',
+  orientation: 'portrait',
+  userInterfaceStyle: 'automatic',
+  backgroundColor: '#F4F8F7',
+  primaryColor: '#1C9B83',
+  icon: './assets/icon.png',
+  ios: {
+    bundleIdentifier: 'com.sipp.hydration',
+    supportsTablet: true,
+    entitlements: {
+      'com.apple.security.application-groups': ['group.com.sipp.hydration'],
+    },
+    infoPlist: {
+      NSHealthShareUsageDescription: 'Sipp can read hydration data when you enable health syncing.',
+      NSHealthUpdateUsageDescription: 'Sipp can write hydration logs to your health app when you enable syncing.',
+    },
+  },
+  android: {
+    package: 'com.sipp.hydration',
+    adaptiveIcon: {
+      foregroundImage: './assets/android-icon-foreground.png',
+      backgroundImage: './assets/android-icon-background.png',
+      monochromeImage: './assets/android-icon-monochrome.png',
+      backgroundColor: '#E6F4EF',
+    },
+    permissions: [],
+  },
+  plugins: [
+    'expo-dev-client',
+    '@bacons/apple-targets',
+    [
+      'expo-splash-screen',
+      {
+        image: './assets/splash-icon.png',
+        imageWidth: 200,
+        resizeMode: 'contain',
+        backgroundColor: '#F4F8F7',
+        dark: { backgroundColor: '#123431' },
+      },
+    ],
+    './plugins/with-sipp-native',
+  ],
+};
+
+export default config;
