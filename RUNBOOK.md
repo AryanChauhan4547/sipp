@@ -10,6 +10,20 @@ For a fresh native tree, generate it first with `npx expo prebuild --platform io
 
 ## Android preview APK
 
+For device testing without an Expo account, each non-documentation push to `main` builds a debug-signed APK and attaches it to a private prerelease in the Sipp repository. Open **Releases**, select the newest `android-test-*` prerelease, and download `Sipp-Android-<run>.apk`. On the phone, open the downloaded APK and allow installation for the browser or file manager when Android asks. This build is for sideload testing, not a Play Store release.
+
+To build the same test APK locally when the Android SDK is installed:
+
+```sh
+npm ci
+npx expo prebuild --platform android --clean --no-install
+cd android && ./gradlew --no-daemon assembleDebug
+```
+
+The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`.
+
+An EAS preview build remains available when Expo sign-in is set up:
+
 ```sh
 npx eas-cli@latest build -p android --profile preview
 npx eas-cli@latest build:download -p android
