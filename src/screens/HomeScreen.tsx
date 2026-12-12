@@ -88,7 +88,9 @@ export function HomeScreen() {
           <View style={styles.rewardCopy}><Text style={[styles.rewardTitle, { color: theme.ink }]}>{newReward}-day gift unlocked</Text><Text style={[styles.rewardSubtitle, { color: theme.inkMuted }]}>Your Sipp streak badge is ready.</Text></View>
           <Pressable onPress={() => setNewReward(null)} accessibilityRole="button" accessibilityLabel="Dismiss streak reward"><Text style={[styles.rewardDismiss, { color: theme.inkMuted }]}>✕</Text></Pressable>
         </View> : null}
-        {reminders.autoPauseAtGoal && percentage >= 100 ? <Text style={[styles.recent, { color: theme.inkMuted }]}>You’re all set · reminders paused until tomorrow</Text> : latest.length > 0 ? <Text style={[styles.recent, { color: theme.inkMuted }]}>{latest.map((item) => `${item.drinkType} ${item.amountMl} ml`).join('   ·   ')}</Text> : <Text style={[styles.recent, { color: theme.inkMuted }]}>A little sip goes a long way</Text>}
+        <View style={[styles.recentStatus, { backgroundColor: theme.glass, borderColor: theme.glassBorder }]}>
+          <Text numberOfLines={1} style={[styles.recent, { color: theme.ink }]}>{reminders.autoPauseAtGoal && percentage >= 100 ? 'You’re all set · reminders paused until tomorrow' : latest.length > 0 ? latest.map((item) => `${item.drinkType} ${item.amountMl} ml`).join('   ·   ') : 'A little sip goes a long way'}</Text>
+        </View>
         <View style={styles.quickRow}>
           <Pressable onPress={() => add(250)} style={({ pressed }) => [styles.quickButton, styles.quickSecondary, { borderColor: theme.glassBorder, backgroundColor: theme.glass, transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
             <Text style={[styles.quickLabel, { color: theme.ink }]}>+250<Text style={[styles.quickUnit, { color: theme.inkMuted }]}> ml</Text></Text>
@@ -174,6 +176,7 @@ const styles = StyleSheet.create({
   percentCaption: { fontSize: 11, marginLeft: 2 },
   dock: { paddingBottom: 12, gap: 13 },
   recent: { fontSize: 11, textAlign: 'center', minHeight: 15 },
+  recentStatus: { alignSelf: 'center', maxWidth: '100%', minHeight: 27, paddingHorizontal: 11, paddingVertical: 5, borderWidth: 1, borderRadius: 14, justifyContent: 'center' },
   rewardToast: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 15, paddingVertical: 9, paddingHorizontal: 11 },
   rewardGlyph: { fontSize: 20 }, rewardCopy: { flex: 1 }, rewardTitle: { fontSize: 12, fontWeight: '700' }, rewardSubtitle: { fontSize: 10, marginTop: 2 }, rewardDismiss: { fontSize: 14, paddingHorizontal: 4 },
   quickRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
