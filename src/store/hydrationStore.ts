@@ -6,6 +6,7 @@ import {
   calculateHydration,
   calculateStreak,
   getDailyIntake,
+  shouldSendReminder,
   type DrinkType,
   type HydrationLog,
   type ReminderSettings,
@@ -36,6 +37,7 @@ export interface HydrationState {
   getTodayIntake: (date?: Date) => number;
   getStreak: (date?: Date) => number;
   getHistory: (endDate?: Date) => ReturnType<typeof aggregateHistory>;
+  shouldSendReminder: (date?: Date) => boolean;
 }
 
 export const DEFAULT_REMINDER_SETTINGS: ReminderSettings = {
@@ -44,6 +46,7 @@ export const DEFAULT_REMINDER_SETTINGS: ReminderSettings = {
   quietHoursEnabled: true,
   quietHoursStart: '22:00',
   quietHoursEnd: '07:00',
+  autoPauseAtGoal: true,
 };
 
 export const useHydrationStore = create<HydrationState>()(
@@ -91,11 +94,27 @@ export const useHydrationStore = create<HydrationState>()(
       getStreak: (date = new Date()) => calculateStreak(get().logs, get().dailyGoalMl, date),
       getHistory: (endDate = new Date()) =>
         aggregateHistory(get().logs, get().dailyGoalMl, endDate, 30),
+      shouldSendReminder: (date = new Date()) => {
+        const state = get();
+        return shouldSendReminder(state.reminders, getDailyIntake(state.logs, date), state.dailyGoalMl, date);
+      },
     }),
     {
       name: 'sipp-hydration-v1',
       storage: createJSONStorage(() => mmkvStorage),
       version: 1,
+      merge: (persisted, current) => {
+        const saved = persisted as Partial<HydrationState> | undefined;
+        return {
+          ...current,
+          ...saved,
+          reminders: {
+            ...current.reminders,
+            ...saved?.reminders,
+            autoPauseAtGoal: saved?.reminders?.autoPauseAtGoal ?? current.reminders.autoPauseAtGoal,
+          },
+        };
+      },
       partialize: (state) => ({
         dailyGoalMl: state.dailyGoalMl,
         logs: state.logs,

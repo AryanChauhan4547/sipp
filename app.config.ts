@@ -5,6 +5,7 @@ const config: ExpoConfig = {
   slug: 'sipp',
   version: '1.0.0',
   orientation: 'portrait',
+  scheme: 'sipp',
   userInterfaceStyle: 'automatic',
   backgroundColor: '#F4F8F7',
   primaryColor: '#1C9B83',
@@ -18,6 +19,7 @@ const config: ExpoConfig = {
     infoPlist: {
       NSHealthShareUsageDescription: 'Sipp can read hydration data when you enable health syncing.',
       NSHealthUpdateUsageDescription: 'Sipp can write hydration logs to your health app when you enable syncing.',
+      NSMotionUsageDescription: 'Sipp uses gentle device motion to make the hydration water move with your phone.',
     },
   },
   android: {
@@ -32,6 +34,7 @@ const config: ExpoConfig = {
   },
   plugins: [
     'expo-dev-client',
+    'expo-router',
     '@bacons/apple-targets',
     [
       'expo-splash-screen',

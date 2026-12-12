@@ -71,6 +71,7 @@ describe('hydration math', () => {
       quietHoursEnabled: true,
       quietHoursStart: '22:00',
       quietHoursEnd: '07:00',
+      autoPauseAtGoal: true,
     };
     expect(isWithinQuietHours(settings, new Date(2026, 11, 12, 22, 0))).toBe(true);
     expect(isWithinQuietHours(settings, new Date(2026, 11, 12, 6, 59))).toBe(true);

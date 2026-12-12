@@ -28,6 +28,7 @@ export interface ReminderSettings {
   quietHoursEnabled: boolean;
   quietHoursStart: string;
   quietHoursEnd: string;
+  autoPauseAtGoal: boolean;
 }
 
 export function getLocalDateKey(date: Date): string {
@@ -133,4 +134,19 @@ export function isWithinQuietHours(settings: ReminderSettings, date: Date = new 
   }
   const current = date.getHours() * 60 + date.getMinutes();
   return start < end ? current >= start && current < end : current >= start || current < end;
+}
+
+export function shouldSendReminder(
+  settings: ReminderSettings,
+  intakeMl: number,
+  dailyGoalMl: number,
+  date: Date = new Date(),
+): boolean {
+  if (!settings.enabled || isWithinQuietHours(settings, date)) {
+    return false;
+  }
+  if (settings.autoPauseAtGoal && intakeMl >= dailyGoalMl) {
+    return false;
+  }
+  return true;
 }
