@@ -1,16 +1,39 @@
 import { useEffect } from 'react';
+import { AppState, Text, type AppStateStatus, type ColorValue } from 'react-native';
 import { Tabs } from 'expo-router';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StatusBar } from 'expo-status-bar';
-import type { ColorValue } from 'react-native';
-import { Text } from 'react-native';
 import { useSippTheme } from '../theme/colors';
 import { subscribeToForegroundNotificationActions, subscribeToHydrationNotificationUpdates } from '../services/notifications';
 import { subscribeToLiveActivityUpdates } from '../services/liveActivitySync';
+import { useHydrationStore } from '../store/hydrationStore';
 
 export default function RootLayout() {
   const theme = useSippTheme();
   useEffect(() => {
+    let dayRefreshTimer: ReturnType<typeof setTimeout> | undefined;
+    const scheduleDayRefresh = () => {
+      if (dayRefreshTimer) clearTimeout(dayRefreshTimer);
+      const now = new Date();
+      const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 50);
+      dayRefreshTimer = setTimeout(() => {
+        useHydrationStore.getState().refreshDay();
+        scheduleDayRefresh();
+      }, Math.max(1, nextMidnight.getTime() - now.getTime()));
+    };
+    const refreshOnForeground = (state: AppStateStatus) => {
+      if (state === 'active') {
+        useHydrationStore.getState().refreshDay();
+        scheduleDayRefresh();
+      } else if (dayRefreshTimer) {
+        clearTimeout(dayRefreshTimer);
+        dayRefreshTimer = undefined;
+      }
+    };
+
+    useHydrationStore.getState().refreshDay();
+    scheduleDayRefresh();
+    const appStateSubscription = AppState.addEventListener('change', refreshOnForeground);
     const unsubscribeStore = subscribeToHydrationNotificationUpdates();
     const unsubscribeEvents = subscribeToForegroundNotificationActions();
     const unsubscribeLiveActivity = subscribeToLiveActivityUpdates();
@@ -18,6 +41,8 @@ export default function RootLayout() {
       unsubscribeStore();
       unsubscribeEvents();
       unsubscribeLiveActivity();
+      appStateSubscription.remove();
+      if (dayRefreshTimer) clearTimeout(dayRefreshTimer);
     };
   }, []);
   return <GestureHandlerRootView style={{ flex: 1, backgroundColor: theme.background }}>

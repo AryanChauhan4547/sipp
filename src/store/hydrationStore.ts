@@ -7,7 +7,9 @@ import {
   calculateStreak,
   DRINK_TYPES,
   getDailyIntake,
+  getLocalDateKey,
   shouldSendReminder,
+  STREAK_REWARD_INTERVAL_DAYS,
   type DrinkType,
   type HydrationLog,
   type ReminderSettings,
@@ -27,8 +29,11 @@ const mmkvStorage: StateStorage = {
 export interface HydrationState {
   dailyGoalMl: number;
   logs: HydrationLog[];
+  dayKey: string;
+  earnedMilestones: number[];
   reminders: ReminderSettings;
   theme: 'light' | 'dark' | 'system';
+  refreshDay: (date?: Date) => boolean;
   addDrink: (drinkType: DrinkType, amountMl: number, loggedAt?: Date) => string;
   importDrink: (log: HydrationLog) => void;
   deleteLog: (id: string) => void;
@@ -56,8 +61,25 @@ export const useHydrationStore = create<HydrationState>()(
     (set, get) => ({
       dailyGoalMl: 3000,
       logs: [],
+      dayKey: getLocalDateKey(new Date()),
+      earnedMilestones: [],
       reminders: DEFAULT_REMINDER_SETTINGS,
       theme: 'system',
+      refreshDay: (date = new Date()) => {
+        const state = get();
+        const dayKey = getLocalDateKey(date);
+        const earnedMilestones = addCompletedStreakMilestones(
+          state.logs,
+          state.dailyGoalMl,
+          state.earnedMilestones,
+          date,
+        );
+        const rewardsChanged = earnedMilestones.length !== state.earnedMilestones.length
+          || earnedMilestones.some((milestone, index) => milestone !== state.earnedMilestones[index]);
+        if (state.dayKey === dayKey && !rewardsChanged) return false;
+        set({ dayKey, earnedMilestones });
+        return true;
+      },
       addDrink: (drinkType, amountMl, loggedAt = new Date()) => {
         const log: HydrationLog = {
           id: createLogId(),
@@ -66,7 +88,19 @@ export const useHydrationStore = create<HydrationState>()(
           hydrationMl: calculateHydration(amountMl, drinkType),
           loggedAt: loggedAt.toISOString(),
         };
-        set((state) => ({ logs: [...state.logs, log] }));
+        set((state) => {
+          const logs = [...state.logs, log];
+          return {
+            logs,
+            dayKey: getLocalDateKey(new Date()),
+            earnedMilestones: addCompletedStreakMilestones(
+              logs,
+              state.dailyGoalMl,
+              state.earnedMilestones,
+              loggedAt,
+            ),
+          };
+        });
         return log.id;
       },
       importDrink: (incomingLog) => {
@@ -78,15 +112,24 @@ export const useHydrationStore = create<HydrationState>()(
         }
         const amountMl = Math.round(incomingLog.amountMl);
         const hydrationMl = calculateHydration(amountMl, incomingLog.drinkType);
+        const loggedAt = new Date(incomingLog.loggedAt);
         set((state) => {
           if (state.logs.some((log) => log.id === incomingLog.id)) return state;
+          const logs = [...state.logs, {
+            ...incomingLog,
+            amountMl,
+            hydrationMl,
+            loggedAt: loggedAt.toISOString(),
+          }];
           return {
-            logs: [...state.logs, {
-              ...incomingLog,
-              amountMl,
-              hydrationMl,
-              loggedAt: new Date(incomingLog.loggedAt).toISOString(),
-            }],
+            logs,
+            dayKey: getLocalDateKey(new Date()),
+            earnedMilestones: addCompletedStreakMilestones(
+              logs,
+              state.dailyGoalMl,
+              state.earnedMilestones,
+              loggedAt,
+            ),
           };
         });
       },
@@ -141,6 +184,7 @@ export const useHydrationStore = create<HydrationState>()(
       partialize: (state) => ({
         dailyGoalMl: state.dailyGoalMl,
         logs: state.logs,
+        earnedMilestones: state.earnedMilestones,
         reminders: state.reminders,
         theme: state.theme,
       }),
@@ -149,6 +193,22 @@ export const useHydrationStore = create<HydrationState>()(
 );
 
 let logSequence = 0;
+
+function addCompletedStreakMilestones(
+  logs: readonly HydrationLog[],
+  dailyGoalMl: number,
+  earnedMilestones: readonly number[],
+  date: Date,
+): number[] {
+  const completedStreak = calculateStreak(logs, dailyGoalMl, date);
+  const highestMilestone = Math.floor(completedStreak / STREAK_REWARD_INTERVAL_DAYS) * STREAK_REWARD_INTERVAL_DAYS;
+  const milestones = new Set(earnedMilestones);
+  for (let milestone = STREAK_REWARD_INTERVAL_DAYS; milestone <= highestMilestone; milestone += STREAK_REWARD_INTERVAL_DAYS) {
+    milestones.add(milestone);
+  }
+  return [...milestones].sort((left, right) => left - right);
+}
+
 function createLogId(): string {
   logSequence += 1;
   return `drink-${Date.now()}-${logSequence}`;

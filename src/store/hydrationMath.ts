@@ -6,6 +6,8 @@ export const DRINK_TYPES = {
   Coffee: 0.8,
 } as const;
 
+export const STREAK_REWARD_INTERVAL_DAYS = 30;
+
 export type DrinkType = keyof typeof DRINK_TYPES;
 
 export interface HydrationLog {
@@ -134,6 +136,18 @@ export function isWithinQuietHours(settings: ReminderSettings, date: Date = new 
   }
   const current = date.getHours() * 60 + date.getMinutes();
   return start < end ? current >= start && current < end : current >= start || current < end;
+}
+
+export function getFirstReminderTomorrow(settings: ReminderSettings, from: Date = new Date()): Date {
+  validateReminderSettings(settings);
+  const candidate = new Date(from.getFullYear(), from.getMonth(), from.getDate() + 1);
+  candidate.setMinutes(candidate.getMinutes() + settings.intervalMinutes);
+  const attempts = Math.ceil((48 * 60) / settings.intervalMinutes);
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    if (!isWithinQuietHours(settings, candidate)) return candidate;
+    candidate.setMinutes(candidate.getMinutes() + settings.intervalMinutes);
+  }
+  throw new RangeError('Could not find a reminder time outside quiet hours.');
 }
 
 export function shouldSendReminder(

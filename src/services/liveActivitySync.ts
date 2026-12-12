@@ -19,6 +19,7 @@ export function subscribeToLiveActivityUpdates(): () => void {
   const unsubscribeStore = useHydrationStore.subscribe((state, previousState) => {
     if (
       state.logs !== previousState.logs
+      || state.dayKey !== previousState.dayKey
       || state.dailyGoalMl !== previousState.dailyGoalMl
       || state.reminders !== previousState.reminders
     ) {

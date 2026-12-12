@@ -3,6 +3,7 @@ import {
   calculateHydration,
   calculateStreak,
   getDailyIntake,
+  getFirstReminderTomorrow,
   getLocalDateKey,
   isWithinQuietHours,
   type HydrationLog,
@@ -78,5 +79,23 @@ describe('hydration math', () => {
     expect(isWithinQuietHours(settings, new Date(2026, 11, 12, 7, 0))).toBe(false);
     expect(isWithinQuietHours({ ...settings, quietHoursStart: '13:00', quietHoursEnd: '15:00' }, new Date(2026, 11, 12, 14, 30))).toBe(true);
     expect(isWithinQuietHours({ ...settings, quietHoursEnabled: false }, new Date(2026, 11, 12, 23, 0))).toBe(false);
+  });
+
+  it('resumes a goal-paused reminder on the next day outside quiet hours', () => {
+    const settings: ReminderSettings = {
+      enabled: true,
+      intervalMinutes: 60,
+      quietHoursEnabled: true,
+      quietHoursStart: '22:00',
+      quietHoursEnd: '07:00',
+      autoPauseAtGoal: true,
+    };
+    const next = getFirstReminderTomorrow(settings, new Date(2026, 11, 12, 18));
+    expect(getLocalDateKey(next)).toBe('2026-12-13');
+    expect(next.getHours()).toBe(7);
+    expect(next.getMinutes()).toBe(0);
+
+    const noQuietHours = getFirstReminderTomorrow({ ...settings, quietHoursEnabled: false }, new Date(2026, 11, 12, 18));
+    expect(noQuietHours.getHours()).toBe(1);
   });
 });

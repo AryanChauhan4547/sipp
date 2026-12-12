@@ -1,4 +1,5 @@
 import { DEFAULT_REMINDER_SETTINGS, useHydrationStore } from '../src/store/hydrationStore';
+import { getLocalDateKey } from '../src/store/hydrationMath';
 
 jest.mock('react-native-mmkv', () => ({
   createMMKV: () => ({
@@ -13,6 +14,8 @@ describe('hydration store', () => {
     useHydrationStore.setState({
       dailyGoalMl: 3000,
       logs: [],
+      dayKey: getLocalDateKey(new Date()),
+      earnedMilestones: [],
       reminders: DEFAULT_REMINDER_SETTINGS,
       theme: 'system',
     });
@@ -84,5 +87,35 @@ describe('hydration store', () => {
   it('rejects an invalid daily target and safely undoes an empty log', () => {
     expect(() => useHydrationStore.getState().setDailyGoal(-50)).toThrow(RangeError);
     expect(useHydrationStore.getState().undoLastLog()).toBeUndefined();
+  });
+
+  it('refreshes the local day without deleting yesterday and awards a 30-day streak gift', () => {
+    const yesterday = new Date(2026, 11, 11, 23, 55);
+    const afterMidnight = new Date(2026, 11, 12, 0, 5);
+    useHydrationStore.getState().addDrink('Water', 250, yesterday);
+    useHydrationStore.getState().refreshDay(yesterday);
+
+    expect(useHydrationStore.getState().getTodayIntake(yesterday)).toBe(250);
+    expect(useHydrationStore.getState().getTodayIntake(afterMidnight)).toBe(0);
+    expect(useHydrationStore.getState().refreshDay(afterMidnight)).toBe(true);
+    expect(useHydrationStore.getState().dayKey).toBe(getLocalDateKey(afterMidnight));
+    expect(useHydrationStore.getState().logs).toHaveLength(1);
+
+    useHydrationStore.getState().setDailyGoal(100);
+    const firstGoalDay = new Date(2026, 10, 13, 12);
+    const streakLogs = Array.from({ length: 30 }, (_, index) => {
+      const loggedAt = new Date(firstGoalDay);
+      loggedAt.setDate(loggedAt.getDate() + index);
+      return {
+        id: `streak-${index}`,
+        drinkType: 'Water' as const,
+        amountMl: 100,
+        hydrationMl: 100,
+        loggedAt: loggedAt.toISOString(),
+      };
+    });
+    useHydrationStore.setState({ logs: streakLogs, earnedMilestones: [] });
+    expect(useHydrationStore.getState().refreshDay(new Date(2026, 11, 12, 13))).toBe(true);
+    expect(useHydrationStore.getState().earnedMilestones).toEqual([30]);
   });
 });

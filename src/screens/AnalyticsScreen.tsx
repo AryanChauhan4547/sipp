@@ -5,7 +5,7 @@ import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring, withTi
 import { GlassCard } from '../components/GlassCard';
 import { HydrationBarChart } from '../components/HydrationBarChart';
 import { useHydrationStore } from '../store/hydrationStore';
-import { aggregateHistory, calculateStreak, type HydrationLog } from '../store/hydrationMath';
+import { aggregateHistory, calculateStreak, getLocalDateKey, type HydrationLog } from '../store/hydrationMath';
 import { useSippTheme } from '../theme/colors';
 
 function LogRow({ log, onDelete }: { log: HydrationLog; onDelete: () => void }) {
@@ -33,13 +33,16 @@ export function AnalyticsScreen() {
   const [period, setPeriod] = useState<7 | 30>(7);
   const goal = useHydrationStore((state) => state.dailyGoalMl);
   const logs = useHydrationStore((state) => state.logs);
+  const dayKey = useHydrationStore((state) => state.dayKey);
+  const earnedMilestones = useHydrationStore((state) => state.earnedMilestones);
+  const today = useMemo(() => new Date(`${dayKey}T12:00:00`), [dayKey]);
   const deleteLog = useHydrationStore((state) => state.deleteLog);
-  const streak = useMemo(() => calculateStreak(logs, goal), [goal, logs]);
-  const history = useMemo(() => aggregateHistory(logs, goal, new Date(), 30).slice(-period), [goal, logs, period]);
+  const streak = useMemo(() => calculateStreak(logs, goal, today), [goal, logs, today]);
+  const history = useMemo(() => aggregateHistory(logs, goal, today, 30).slice(-period), [goal, logs, period, today]);
   const [chartWidth, setChartWidth] = useState(310);
   const avg = Math.round(history.reduce((sum, item) => sum + item.intakeMl, 0) / Math.max(1, history.length));
   const peak = Math.max(goal, ...history.map((item) => item.intakeMl));
-  const todayLogs = useMemo(() => logs.filter((log) => new Date(log.loggedAt).toDateString() === new Date().toDateString()).slice().reverse(), [logs]);
+  const todayLogs = useMemo(() => logs.filter((log) => getLocalDateKey(new Date(log.loggedAt)) === dayKey).slice().reverse(), [dayKey, logs]);
 
   return <ScrollView style={[styles.page, { backgroundColor: theme.background }]} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
     <View style={styles.header}><Text style={[styles.eyebrow, { color: theme.accent }]}>YOUR RHYTHM</Text><Text style={[styles.title, { color: theme.ink }]}>Insights</Text></View>
@@ -47,6 +50,11 @@ export function AnalyticsScreen() {
       <GlassCard style={styles.statCard}><Text style={[styles.statIcon, { color: '#F1AA50' }]}>✦</Text><Text style={[styles.statValue, { color: theme.ink }]}>{streak}</Text><Text style={[styles.statLabel, { color: theme.inkMuted }]}>day streak</Text></GlassCard>
       <GlassCard style={styles.statCard}><Text style={[styles.statIcon, { color: theme.accent }]}>↗</Text><Text style={[styles.statValue, { color: theme.ink }]}>{avg.toLocaleString()}</Text><Text style={[styles.statLabel, { color: theme.inkMuted }]}>ml daily avg</Text></GlassCard>
     </View>
+    {[...earnedMilestones].reverse().map((milestone) => <GlassCard key={milestone} style={styles.rewardCard}>
+      <Text style={styles.rewardGlyph}>🎁</Text>
+      <View style={styles.rewardCopy}><Text style={[styles.rewardTitle, { color: theme.ink }]}>{milestone}-day gift unlocked</Text><Text style={[styles.rewardSubtitle, { color: theme.inkMuted }]}>Your Sipp streak badge is yours.</Text></View>
+      <Text style={[styles.rewardStatus, { color: theme.accent }]}>UNLOCKED</Text>
+    </GlassCard>)}
     <GlassCard style={styles.chartCard}>
       <View style={styles.chartHeader}><View><Text style={[styles.cardTitle, { color: theme.ink }]}>Hydration</Text><Text style={[styles.cardSub, { color: theme.inkMuted }]}>Your daily intake</Text></View>
         <View style={[styles.segment, { backgroundColor: theme.surfaceRaised }]}>{([7, 30] as const).map((value) => <Pressable key={value} onPress={() => setPeriod(value)} style={[styles.segmentButton, period === value && { backgroundColor: theme.accent }]}><Text style={[styles.segmentText, { color: period === value ? '#fff' : theme.inkMuted }]}>{value}d</Text></Pressable>)}</View>
@@ -66,6 +74,7 @@ export function AnalyticsScreen() {
 const styles = StyleSheet.create({
   page: { flex: 1 }, content: { paddingHorizontal: 22, paddingTop: 22, paddingBottom: 36 }, header: { marginBottom: 20 }, eyebrow: { fontSize: 10, letterSpacing: 1.7, fontWeight: '700', marginBottom: 6 }, title: { fontSize: 32, fontWeight: '700', letterSpacing: -1.1 },
   statRow: { flexDirection: 'row', gap: 12, marginBottom: 15 }, statCard: { flex: 1 }, statIcon: { fontSize: 16, marginBottom: 9 }, statValue: { fontSize: 27, fontWeight: '700', fontVariant: ['tabular-nums'] }, statLabel: { marginTop: 4, fontSize: 11 },
+  rewardCard: { flexDirection: 'row', alignItems: 'center', gap: 11, marginBottom: 15 }, rewardGlyph: { fontSize: 21 }, rewardCopy: { flex: 1 }, rewardTitle: { fontSize: 12, fontWeight: '700' }, rewardSubtitle: { marginTop: 3, fontSize: 10 }, rewardStatus: { fontSize: 9, fontWeight: '800', letterSpacing: 0.8 },
   chartCard: { marginBottom: 25 }, chartHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, cardTitle: { fontSize: 17, fontWeight: '700' }, cardSub: { fontSize: 11, marginTop: 3 },
   segment: { flexDirection: 'row', padding: 3, borderRadius: 13 }, segmentButton: { paddingVertical: 7, paddingHorizontal: 11, borderRadius: 10 }, segmentText: { fontSize: 11, fontWeight: '700' },
   chartArea: { height: 150, marginTop: 22, justifyContent: 'flex-end' }, goalMarker: { position: 'absolute', top: 16, right: 0, left: 0, zIndex: 1, flexDirection: 'row', alignItems: 'center' }, goalRule: { flex: 1, borderTopWidth: 1, borderStyle: 'dashed' }, goalText: { marginLeft: 6, fontSize: 9 },

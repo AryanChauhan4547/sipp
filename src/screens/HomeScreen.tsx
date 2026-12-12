@@ -3,7 +3,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
-import { DRINK_TYPES, type DrinkType } from '../store/hydrationMath';
+import { DRINK_TYPES, getLocalDateKey, type DrinkType } from '../store/hydrationMath';
 import { useHydrationStore } from '../store/hydrationStore';
 import { DRINK_GRADIENTS, useSippTheme } from '../theme/colors';
 import { LiquidHeroCanvas } from '../components/LiquidHeroCanvas';
@@ -14,14 +14,20 @@ const DRINKS = Object.keys(DRINK_TYPES) as DrinkType[];
 export function HomeScreen() {
   const theme = useSippTheme();
   const intake = useHydrationStore((state) => state.getTodayIntake());
+  const dayKey = useHydrationStore((state) => state.dayKey);
   const goal = useHydrationStore((state) => state.dailyGoalMl);
+  const streak = useHydrationStore((state) => state.getStreak());
+  const earnedMilestones = useHydrationStore((state) => state.earnedMilestones);
   const addDrink = useHydrationStore((state) => state.addDrink);
   const reminders = useHydrationStore((state) => state.reminders);
   const [drink, setDrink] = useState<DrinkType>('Water');
   const [customVisible, setCustomVisible] = useState(false);
   const [bubbleKey, setBubbleKey] = useState(0);
   const [celebrationKey, setCelebrationKey] = useState(0);
+  const [newReward, setNewReward] = useState<number | null>(null);
   const previousIntake = useRef(intake);
+  const announcedMilestone = useRef(earnedMilestones.at(-1) ?? 0);
+  const latestMilestone = earnedMilestones.at(-1) ?? 0;
   const percentage = Math.round((intake / goal) * 100);
   const colors = DRINK_GRADIENTS[drink];
 
@@ -34,13 +40,21 @@ export function HomeScreen() {
     previousIntake.current = intake;
   }, [drink, goal, intake]);
 
+  useEffect(() => {
+    if (latestMilestone <= announcedMilestone.current) return undefined;
+    announcedMilestone.current = latestMilestone;
+    setNewReward(latestMilestone);
+    const timeout = setTimeout(() => setNewReward(null), 7000);
+    return () => clearTimeout(timeout);
+  }, [latestMilestone]);
+
   const add = (amount: number) => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     addDrink(drink, amount);
   };
 
   const bottomLogs = useHydrationStore((state) => state.logs);
-  const latest = useMemo(() => bottomLogs.filter((log) => new Date(log.loggedAt).toDateString() === new Date().toDateString()).slice(-2).reverse(), [bottomLogs]);
+  const latest = useMemo(() => bottomLogs.filter((log) => getLocalDateKey(new Date(log.loggedAt)) === dayKey).slice(-2).reverse(), [bottomLogs, dayKey]);
 
   return (
     <View style={[styles.page, { backgroundColor: theme.background }]}>
@@ -51,7 +65,7 @@ export function HomeScreen() {
           <Text style={[styles.greeting, { color: theme.ink }]}>Stay in your flow.</Text>
         </View>
         <View style={[styles.streakPill, { borderColor: theme.glassBorder, backgroundColor: theme.glass }]}>
-          <Text style={styles.streakEmoji}>✦</Text><Text style={[styles.streakText, { color: theme.ink }]}>{useHydrationStore.getState().getStreak()} day streak</Text>
+          <Text style={styles.streakEmoji}>✦</Text><Text style={[styles.streakText, { color: theme.ink }]}>{streak} day streak</Text>
         </View>
       </View>
 
@@ -69,6 +83,11 @@ export function HomeScreen() {
       </View>
 
       <View style={styles.dock}>
+        {newReward !== null ? <View style={[styles.rewardToast, { backgroundColor: theme.surface, borderColor: theme.accent }]}>
+          <Text style={styles.rewardGlyph}>🎁</Text>
+          <View style={styles.rewardCopy}><Text style={[styles.rewardTitle, { color: theme.ink }]}>{newReward}-day gift unlocked</Text><Text style={[styles.rewardSubtitle, { color: theme.inkMuted }]}>Your Sipp streak badge is ready.</Text></View>
+          <Pressable onPress={() => setNewReward(null)} accessibilityRole="button" accessibilityLabel="Dismiss streak reward"><Text style={[styles.rewardDismiss, { color: theme.inkMuted }]}>✕</Text></Pressable>
+        </View> : null}
         {reminders.autoPauseAtGoal && percentage >= 100 ? <Text style={[styles.recent, { color: theme.inkMuted }]}>You’re all set · reminders paused until tomorrow</Text> : latest.length > 0 ? <Text style={[styles.recent, { color: theme.inkMuted }]}>{latest.map((item) => `${item.drinkType} ${item.amountMl} ml`).join('   ·   ')}</Text> : <Text style={[styles.recent, { color: theme.inkMuted }]}>A little sip goes a long way</Text>}
         <View style={styles.quickRow}>
           <Pressable onPress={() => add(250)} style={({ pressed }) => [styles.quickButton, styles.quickSecondary, { borderColor: theme.glassBorder, backgroundColor: theme.glass, transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
@@ -155,6 +174,8 @@ const styles = StyleSheet.create({
   percentCaption: { fontSize: 11, marginLeft: 2 },
   dock: { paddingBottom: 12, gap: 13 },
   recent: { fontSize: 11, textAlign: 'center', minHeight: 15 },
+  rewardToast: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 15, paddingVertical: 9, paddingHorizontal: 11 },
+  rewardGlyph: { fontSize: 20 }, rewardCopy: { flex: 1 }, rewardTitle: { fontSize: 12, fontWeight: '700' }, rewardSubtitle: { fontSize: 10, marginTop: 2 }, rewardDismiss: { fontSize: 14, paddingHorizontal: 4 },
   quickRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   quickButton: { height: 58, borderRadius: 19, flex: 1, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
   quickSecondary: {}, quickPrimary: {},

@@ -8,7 +8,7 @@ import notifee, {
   TriggerType,
 } from '@notifee/react-native';
 import { Platform } from 'react-native';
-import { isWithinQuietHours } from '../store/hydrationMath';
+import { getFirstReminderTomorrow, isWithinQuietHours } from '../store/hydrationMath';
 import { useHydrationStore } from '../store/hydrationStore';
 
 export const REMINDER_CHANNEL_ID = 'sipp-hydration-reminders';
@@ -78,8 +78,14 @@ export function refreshHydrationNotifications(): Promise<void> {
 
       await updateProgressNotification(intakeMl, state.dailyGoalMl);
 
-      if (!state.reminders.enabled || (state.reminders.autoPauseAtGoal && intakeMl >= state.dailyGoalMl)) {
+      if (!state.reminders.enabled) {
         await cancelDisplayedReminders();
+        return;
+      }
+
+      if (state.reminders.autoPauseAtGoal && intakeMl >= state.dailyGoalMl) {
+        await cancelDisplayedReminders();
+        await scheduleFirstReminderTomorrow();
         return;
       }
 
@@ -152,6 +158,21 @@ async function scheduleNextReminder(earliestTimestamp: number): Promise<void> {
     }
     timestamp += intervalMs;
   }
+}
+
+async function scheduleFirstReminderTomorrow(): Promise<void> {
+  const state = useHydrationStore.getState();
+  if (!state.reminders.enabled) return;
+  const timestamp = getFirstReminderTomorrow(state.reminders).getTime();
+  const exactAlarmAllowed = await getExactAlarmPermissionState();
+  const trigger = {
+    type: TriggerType.TIMESTAMP,
+    timestamp,
+    ...(Platform.OS === 'android' && exactAlarmAllowed
+      ? { alarmManager: { type: AlarmType.SET_EXACT_AND_ALLOW_WHILE_IDLE } }
+      : {}),
+  } as const;
+  await notifee.createTriggerNotification(reminderNotification(), trigger);
 }
 
 async function scheduleSnooze(): Promise<void> {
