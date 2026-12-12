@@ -1,23 +1,51 @@
 # Sipp
 
-Sipp is an Expo and TypeScript hydration tracker. Phase 1 includes a working hydration dashboard, a synchronous MMKV-backed Zustand store, hydration math, and build configuration for Android and iOS.
+Sipp is a native Expo and TypeScript hydration tracker. It pairs a fluid hydration dashboard with daily history, drink logging, and personal reminder preferences.
+
+## Current features
+
+- True OLED dark and crisp light themes
+- Animated Skia water waves, gyroscope tilt, bubbles, and goal celebration
+- Quick and custom drink logging with hydration multipliers and haptics
+- Rolling intake, goal, and percentage counters
+- Seven- and 30-day history charts, streaks, daily averages, and swipe-to-delete logs
+- Daily goal, reminder interval, quiet hours, auto-pause preference, and theme controls
+- MMKV-backed Zustand storage
+
+Reminder preferences are stored in the app. OS notification scheduling and delivery still need to be connected before reminders can be treated as active notifications.
 
 ## Requirements
 
-- Node.js 20 or newer
-- Android Studio and an Android SDK for local Android builds
+- Node.js version compatible with the Expo SDK in `package.json`
 - Xcode and CocoaPods for local iOS builds
+- Android Studio and an Android SDK for local Android builds
+
+Sipp includes native modules for storage, Skia, sensors, and motion. Use a development build; Expo Go does not include the full native dependency set.
 
 ## Install and run
 
 ```sh
-npm install
+npm ci
 npx expo install --check
 npx expo prebuild
+```
+
+Then launch the app on an available simulator or device:
+
+```sh
+npx expo run:ios
+# or
 npx expo run:android
 ```
 
-For a local iOS build, run `npx expo run:ios` on macOS after installing CocoaPods. Native modules require a development build; Expo Go does not include Sipp's complete native dependency set.
+## Verification
+
+```sh
+npx tsc --noEmit
+npx expo export --platform ios
+```
+
+Run native builds on a machine with the required platform toolchain. The current UI revision has passed TypeScript, Expo prebuild, and iOS bundle export checks; a simulator/device runtime check is still pending.
 
 ## Cloud builds
 
@@ -27,15 +55,8 @@ npx eas-cli build --profile preview --platform android
 npx eas-cli build --profile production --platform all
 ```
 
-The development and preview Android profiles produce APKs. The production profile produces an Android App Bundle and an iOS App Store archive.
-
-## Phase 1 verification
-
-```sh
-npx tsc --noEmit
-npm test -- --runInBand
-```
+The EAS profiles are configured for Android APKs in development and preview, plus an Android App Bundle and iOS store build in production. EAS signing credentials and account access are required to produce installable store artifacts.
 
 ## Native configuration
 
-`app.config.ts` defines Sipp's identifiers, icon, splash screen, and config plugins. `plugins/with-sipp-native.js` adds notification and alarm permissions to the generated Android manifest, enables ActivityKit live activities, and adds the `group.com.sipp.hydration` App Group entitlement. Run `npx expo prebuild` after changing native configuration so generated projects remain reproducible.
+`app.config.ts` and the config plugins define Sipp's identifiers, icons, splash screen, Android notification/alarm permissions, iOS App Group, and Live Activity target. Generated `ios/` and `android/` projects are produced by `npx expo prebuild`; edit the Expo configuration or plugins so native changes remain reproducible.
