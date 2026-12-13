@@ -89,12 +89,26 @@ export function HomeScreen() {
   function start() {
     if (timer.current || intake >= goal) return;
     amount.current = 0;
+    const started = performance.now();
+    let pulses = 0;
     timer.current = setInterval(() => {
-      amount.current = Math.min(goal - intake, amount.current + 10);
-      P(amount.current);
-      if (state.hapticsEnabled && amount.current % 50 === 0)
-        void Haptics.selectionAsync().catch(() => {});
-    }, 55);
+      const elapsed = (performance.now() - started) / 1000;
+      const ramp = Math.min(1, Math.max(0, elapsed - 0.3));
+      // Integral of a smoothstep speed curve from 80 to 300 ml/s.
+      const ml =
+        80 * elapsed +
+        220 * (ramp ** 3 - 0.5 * ramp ** 4 + Math.max(0, elapsed - 1.3));
+      const next = Math.min(goal - intake, Math.floor(ml));
+      if (next === amount.current) return;
+      amount.current = next;
+      P(next);
+      if (state.hapticsEnabled && Math.floor(next / 50) > pulses) {
+        pulses = Math.floor(next / 50);
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(
+          () => {},
+        );
+      }
+    }, 50);
   }
   function end() {
     if (!timer.current) return;

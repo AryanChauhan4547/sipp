@@ -44,10 +44,8 @@ const config: ExpoConfig = {
   android: {
     package: 'com.sipp.hydration',
     adaptiveIcon: {
-      foregroundImage: './assets/android-icon-foreground.png',
-      backgroundImage: './assets/android-icon-background.png',
-      monochromeImage: './assets/android-icon-monochrome.png',
-      backgroundColor: '#E6F4EF',
+      foregroundImage: './assets/icon.png',
+      backgroundColor: '#000000',
     },
     permissions: [
       'android.permission.POST_NOTIFICATIONS',

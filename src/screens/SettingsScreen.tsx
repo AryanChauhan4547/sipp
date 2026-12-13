@@ -13,12 +13,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import {
-  PRIVACY_POLICY_URL,
-  SUPPORT_URL,
-  PAGES_LIVE,
-  CONTACT_URL,
-} from '../config/links';
+import { PRIVACY_POLICY_URL, SUPPORT_URL, CONTACT_URL } from '../config/links';
 
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
@@ -64,11 +59,25 @@ export function SettingsScreen() {
         ),
       );
   }
-  function openPage(url: string) {
+  async function openPage(url: string) {
     E('');
-    void Linking.openURL(url).catch(() =>
-      E('Could not open this page. Please try again.'),
-    );
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+    try {
+      const response = await fetch(url, {
+        method: 'HEAD',
+        signal: controller.signal,
+      });
+      if (!response.ok) throw new Error('Page unavailable');
+      await Linking.openURL(url);
+    } catch {
+      if (url === PRIVACY_POLICY_URL) return show('Privacy Policy');
+      await Linking.openURL(CONTACT_URL).catch(() =>
+        E('Email netflixmotapaisa@gmail.com for support.'),
+      );
+    } finally {
+      clearTimeout(timeout);
+    }
   }
   const goalValue = Number(goalDraft);
   const saveGoal = () => {
@@ -395,13 +404,11 @@ export function SettingsScreen() {
         />
         <Chip
           label="Privacy Policy"
-          action={() =>
-            PAGES_LIVE ? openPage(PRIVACY_POLICY_URL) : show('Privacy Policy')
-          }
+          action={() => void openPage(PRIVACY_POLICY_URL)}
         />
         <Chip
           label="Support / Contact"
-          action={() => openPage(PAGES_LIVE ? SUPPORT_URL : CONTACT_URL)}
+          action={() => void openPage(SUPPORT_URL)}
         />
         <Pressable
           accessibilityRole="button"
