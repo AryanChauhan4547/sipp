@@ -9,7 +9,7 @@ import {
   usePathValue,
 } from '@shopify/react-native-skia';
 import { useEffect, useCallback } from 'react';
-import { View, AppState, StyleSheet } from 'react-native';
+import { View, AppState, StyleSheet, Platform } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { Gyroscope } from 'expo-sensors';
 import { useFocusEffect } from 'expo-router';
@@ -70,7 +70,7 @@ export function LiquidWaveCanvas({
         frames.setActive(active);
         sub?.remove();
         tilt.set(0);
-        if (!gyro || !active) return;
+        if (!gyro || !active || Platform.OS === 'web') return;
         let f = 0;
         void Gyroscope.isAvailableAsync()
           .then((ok) => {
@@ -141,7 +141,10 @@ export function LiquidWaveCanvas({
   const y = useDerivedValue(
     () =>
       surface(x.value) +
-      Math.min(h * 0.21, Math.max(0, h * 0.709 - surface(x.value))),
+      Math.min(
+        h * (h < 580 ? 0.15 : 0.21),
+        Math.max(0, Math.min(h * 0.709, h - 176) - surface(x.value)),
+      ),
   );
   const angle = useDerivedValue(
     () => Math.atan2(surface(x.value + 3) - surface(x.value - 3), 6) * 0.55,

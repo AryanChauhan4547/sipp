@@ -160,32 +160,36 @@ export function Sheet({
         />
         <Animated.View
           entering={SlideInDown.springify().damping(22)}
-          style={[
-            {
-              maxHeight: '83%',
-              backgroundColor: t.surface,
-              borderTopLeftRadius: 26,
-              borderTopRightRadius: 26,
-              padding: 22,
-              paddingBottom: 36,
-            },
-            style,
-          ]}
+          style={{ maxHeight: '83%' }}
         >
-          <GestureDetector gesture={drag}>
-            <View style={{ ...row, paddingBottom: 18 }}>
-              <Text style={{ fontWeight: '700', fontSize: 21 }}>{title}</Text>
-              <Pressable hitSlop={12} onPress={close}>
-                <Text style={{ fontSize: 23 }}>×</Text>
-              </Pressable>
-            </View>
-          </GestureDetector>
-          <ScrollView
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ gap: 14 }}
+          <Animated.View
+            style={[
+              {
+                maxHeight: '100%',
+                backgroundColor: t.surface,
+                borderTopLeftRadius: 26,
+                borderTopRightRadius: 26,
+                padding: 22,
+                paddingBottom: 36,
+              },
+              style,
+            ]}
           >
-            {children}
-          </ScrollView>
+            <GestureDetector gesture={drag}>
+              <View style={{ ...row, paddingBottom: 18 }}>
+                <Text style={{ fontWeight: '700', fontSize: 21 }}>{title}</Text>
+                <Pressable hitSlop={12} onPress={close}>
+                  <Text style={{ fontSize: 23 }}>×</Text>
+                </Pressable>
+              </View>
+            </GestureDetector>
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ gap: 14 }}
+            >
+              {children}
+            </ScrollView>
+          </Animated.View>
         </Animated.View>
       </GestureHandlerRootView>
     </Modal>

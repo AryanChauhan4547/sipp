@@ -132,9 +132,10 @@ export function HomeScreen() {
       clearInterval(id);
     };
   }, [down, amount, active]);
-  const gesture = Gesture.Pan()
+  const gesture = Gesture.LongPress()
     .enabled(net < goal)
-    .minDistance(0)
+    .minDuration(0)
+    .maxDistance(60)
     .onBegin(() => {
       elapsed.set(0);
       amount.set(0);
@@ -162,7 +163,7 @@ export function HomeScreen() {
     ),
   );
   const pad = w * 0.064,
-    top = Math.max(insets.top + 9, h * 0.079),
+    top = Math.max(insets.top + 9, h < 580 ? 20 : h * 0.079),
     radius = Math.min(w * 0.504, (h - top - 180) * 0.43),
     cy = top + Math.min(82, h * 0.11) + radius;
   const warning =
@@ -236,7 +237,7 @@ export function HomeScreen() {
               right: pad,
               width: w * 0.46,
               alignItems: 'flex-end',
-              gap: 6,
+              gap: h < 580 ? 3 : 6,
             }}
           >
             <LiveNumber
@@ -249,17 +250,17 @@ export function HomeScreen() {
               Goal {goal.toLocaleString('en-US')} ml
             </Text>
             <Legend mix={mix} />
-            {h > 505 && (
-              <View
-                style={{
-                  alignItems: 'flex-end',
-                  marginTop: h > 600 ? h * 0.027 : 0,
-                }}
-              >
-                <Text style={{ fontWeight: '700', fontSize: 19 }}>{avg}%</Text>
-                <Text style={{ fontSize: 13 }}>Daily Avg</Text>
-              </View>
-            )}
+            <View
+              style={{
+                alignItems: 'flex-end',
+                marginTop: h > 600 ? h * 0.027 : 0,
+              }}
+            >
+              <Text style={{ fontWeight: '700', fontSize: h < 580 ? 15 : 19 }}>
+                {avg}%
+              </Text>
+              <Text style={{ fontSize: h < 580 ? 11 : 13 }}>Daily Avg</Text>
+            </View>
           </View>
           <View
             style={{
@@ -267,17 +268,18 @@ export function HomeScreen() {
               left: pad,
               right: pad,
               bottom: h * 0.034,
-              gap: h * 0.026,
+              gap: h < 580 ? 6 : h * 0.026,
             }}
           >
             {(notice || warning) && (
               <Animated.View
                 entering={FadeInUp.duration(170)}
                 style={{
-                  alignSelf: 'center',
+                  alignSelf: h < 580 ? 'flex-start' : 'center',
+                  maxWidth: h < 580 ? '55%' : '100%',
                   borderRadius: 24,
                   backgroundColor: t.surface,
-                  padding: 11,
+                  padding: h < 580 ? 7 : 11,
                 }}
               >
                 <Pressable
