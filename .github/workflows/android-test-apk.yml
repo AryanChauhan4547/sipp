@@ -19,7 +19,7 @@ concurrency:
 jobs:
   build-and-release:
     name: Build and release Android test APK
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - name: Check out source
@@ -52,7 +52,14 @@ jobs:
         run: sdkmanager --install 'platforms;android-37.0' 'build-tools;37.0.0' 'ndk;27.1.12297006'
 
       - name: Build standalone APK
-        run: ./gradlew --no-daemon --max-workers=2 -PreactNativeArchitectures=arm64-v8a --stacktrace :app:assembleRelease
+        run: |
+          df -h .
+          free -h
+          sudo fallocate -l 4G /swap-sipp
+          sudo chmod 600 /swap-sipp
+          sudo mkswap /swap-sipp
+          sudo swapon /swap-sipp
+          ./gradlew --no-daemon --max-workers=1 -PreactNativeArchitectures=arm64-v8a --stacktrace :app:assembleRelease
         working-directory: android
 
       - name: Name APK for device testing
