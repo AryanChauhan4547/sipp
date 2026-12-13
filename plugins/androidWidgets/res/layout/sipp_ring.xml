@@ -1,0 +1,41 @@
+<LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:padding="7dp"
+    android:background="@drawable/sipp_surface" xmlns:android="http://schemas.android.com/apk/res/android">
+  <ImageView
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:src="@drawable/sipp_gauge"
+    android:scaleType="fitCenter"
+    android:id="@+id/sipp_art"
+    android:layout_weight="1" />
+  <TextView
+    android:layout_width="match_parent"
+    android:layout_height="30dp"
+    android:text="+250 ml"
+    android:textSize="14sp"
+    android:textColor="#FFFFFF"
+    android:gravity="center"
+    android:textStyle="bold"
+    android:includeFontPadding="false"
+    android:maxLines="1"
+    android:layout_marginVertical="3dp"
+    android:background="@drawable/sipp_cta"
+    android:id="@+id/sipp_primary" />
+  <TextView
+    android:layout_width="wrap_content"
+    android:layout_height="23dp"
+    android:text="Log Now"
+    android:textSize="12sp"
+    android:textColor="#162B38"
+    android:gravity="center"
+    android:textStyle="normal"
+    android:includeFontPadding="false"
+    android:maxLines="1"
+    android:drawableStart="@drawable/sipp_off"
+    android:drawablePadding="6dp"
+    android:id="@+id/sipp_toggle" />
+</LinearLayout>

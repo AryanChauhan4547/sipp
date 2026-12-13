@@ -1,0 +1,115 @@
+<LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:padding="7dp"
+    android:background="@drawable/sipp_surface" xmlns:android="http://schemas.android.com/apk/res/android">
+  <TextView
+    android:layout_width="wrap_content"
+    android:layout_height="21dp"
+    android:text="Sipp Quick-Add"
+    android:textSize="13sp"
+    android:textColor="#162B38"
+    android:gravity="center"
+    android:textStyle="bold"
+    android:includeFontPadding="false"
+    android:maxLines="1"
+    android:drawableStart="@drawable/sipp_cup"
+    android:drawablePadding="5dp"
+    android:layout_gravity="start"
+    android:layout_marginStart="5dp"
+    android:autoSizeTextType="uniform"
+    android:autoSizeMinTextSize="9sp"
+    android:autoSizeMaxTextSize="13sp"
+    android:id="@+id/sipp_header" />
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="horizontal"
+    android:gravity="center">
+    <FrameLayout
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1">
+      <ImageView
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:src="@drawable/sipp_gauge"
+    android:scaleType="fitCenter"
+    android:id="@+id/sipp_art" />
+    </FrameLayout>
+    <FrameLayout
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1">
+      <TextView
+    android:layout_width="44dp"
+    android:layout_height="44dp"
+    android:text="+200&#10;ml"
+    android:textSize="11sp"
+    android:textColor="#162B38"
+    android:gravity="center"
+    android:textStyle="bold"
+    android:includeFontPadding="false"
+    android:maxLines="2"
+    android:layout_gravity="center"
+    android:background="@drawable/sipp_circle"
+    android:id="@+id/sipp_ml200" />
+    </FrameLayout>
+    <FrameLayout
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1">
+      <TextView
+    android:layout_width="44dp"
+    android:layout_height="44dp"
+    android:text="+350&#10;ml"
+    android:textSize="11sp"
+    android:textColor="#162B38"
+    android:gravity="center"
+    android:textStyle="bold"
+    android:includeFontPadding="false"
+    android:maxLines="2"
+    android:layout_gravity="center"
+    android:background="@drawable/sipp_circle"
+    android:id="@+id/sipp_ml350" />
+    </FrameLayout>
+    <FrameLayout
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1">
+      <TextView
+    android:layout_width="44dp"
+    android:layout_height="44dp"
+    android:text="+500&#10;ml"
+    android:textSize="11sp"
+    android:textColor="#162B38"
+    android:gravity="center"
+    android:textStyle="bold"
+    android:includeFontPadding="false"
+    android:maxLines="2"
+    android:layout_gravity="center"
+    android:background="@drawable/sipp_circle"
+    android:id="@+id/sipp_ml500" />
+    </FrameLayout>
+    <FrameLayout
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1">
+      <TextView
+    android:layout_width="44dp"
+    android:layout_height="44dp"
+    android:text="+&#10;Custom"
+    android:textSize="11sp"
+    android:textColor="#162B38"
+    android:gravity="center"
+    android:textStyle="bold"
+    android:includeFontPadding="false"
+    android:maxLines="2"
+    android:layout_gravity="center"
+    android:background="@drawable/sipp_custom"
+    android:id="@+id/sipp_custom" />
+    </FrameLayout>
+  </LinearLayout>
+</LinearLayout>

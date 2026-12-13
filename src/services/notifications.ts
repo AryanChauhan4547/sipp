@@ -1,4 +1,10 @@
-import { requireOptionalNativeModule } from 'expo';
+import {
+  syncStateToWidgets as syncWidget,
+  clearWidgets,
+  consumePendingWidgetLogs,
+  getPendingReminderSnooze,
+  nextWidgetReminder,
+} from '../native/sippWidgetBridge';
 import { liveActivityBridge } from '../native/liveActivity';
 import notifee, {
   AlarmType,
@@ -16,6 +22,7 @@ import {
 } from '../store/hydrationMath';
 import { useHydrationStore } from '../store/hydrationStore';
 
+export { hasWidgetBridge } from '../native/sippWidgetBridge';
 export const REMINDER_CHANNEL_ID = 'sipp-hydration-reminders';
 export const PROGRESS_CHANNEL_ID = 'sipp-hydration-progress';
 export const PROGRESS_NOTIFICATION_ID = 'sipp-hydration-progress';
@@ -24,24 +31,9 @@ const SNOOZE_NOTIFICATION_ID = 'sipp-reminder-snooze';
 const REMINDER_ACTION_ADD = 'sipp-add-250';
 const REMINDER_ACTION_SNOOZE = 'sipp-snooze-15';
 
-const widget =
-  Platform.OS === 'android'
-    ? requireOptionalNativeModule<{
-        sync(day: string, ml: number, goal: number): void;
-      }>('SippWidget')
-    : null;
-export const hasWidgetBridge = () => Boolean(widget);
-function syncWidget() {
-  const state = useHydrationStore.getState();
-  widget?.sync(
-    state.onboardingCompleted && state.liveEnabled ? state.dayKey : '',
-    state.getTodayIntake(),
-    state.dailyGoalMl,
-  );
-}
 export async function resetNativeData() {
   liveActivityBridge.clearSharedData();
-  syncWidget();
+  clearWidgets();
   const results = await Promise.allSettled([
     liveActivityBridge.end(),
     refreshQueue.catch(() => {}).then(() => notifee.cancelAllNotifications()),
@@ -92,10 +84,11 @@ export async function openExactAlarmSettings(): Promise<void> {
   if (Platform.OS === 'android') await notifee.openAlarmPermissionSettings();
 }
 
-export function refreshHydrationNotifications(): Promise<void> {
+export function refreshHydrationNotifications(keepTime = false): Promise<void> {
   refreshQueue = refreshQueue
     .catch(() => undefined)
     .then(async () => {
+      const snooze = getPendingReminderSnooze();
       syncWidget();
       await ensureNotificationChannels();
       const state = useHydrationStore.getState();
@@ -109,6 +102,7 @@ export function refreshHydrationNotifications(): Promise<void> {
         notificationSettings.authorizationStatus ===
           AuthorizationStatus.PROVISIONAL;
       if (!notificationsAllowed || !state.onboardingCompleted) {
+        syncWidget(0, [], snooze);
         await notifee.cancelNotification(PROGRESS_NOTIFICATION_ID);
         await cancelDisplayedReminders();
         return;
@@ -117,6 +111,7 @@ export function refreshHydrationNotifications(): Promise<void> {
       await updateProgressNotification(intakeMl, state.dailyGoalMl);
 
       if (!state.reminders.enabled) {
+        syncWidget(0, [], snooze);
         await cancelDisplayedReminders();
         return;
       }
@@ -127,9 +122,13 @@ export function refreshHydrationNotifications(): Promise<void> {
         return;
       }
 
-      await scheduleNextReminder(
-        Date.now() + state.reminders.intervalMinutes * 60_000,
-      );
+      const fallback = Date.now() + state.reminders.intervalMinutes * 60000;
+      const target = keepTime
+        ? nextWidgetReminder(fallback)
+        : snooze > Date.now()
+          ? snooze
+          : fallback;
+      await scheduleNextReminder(target, undefined, snooze);
     });
   return refreshQueue;
 }
@@ -164,7 +163,10 @@ async function updateProgressNotification(
     await notifee.cancelNotification(PROGRESS_NOTIFICATION_ID);
     return;
   }
-  const percentage = Math.min(100, Math.floor((intakeMl / goalMl) * 100));
+  const percentage =
+    intakeMl >= goalMl
+      ? 100
+      : Math.min(99, Math.round((intakeMl / goalMl) * 100));
   await notifee.displayNotification({
     id: PROGRESS_NOTIFICATION_ID,
     title: 'Today’s hydration',
@@ -184,7 +186,11 @@ async function updateProgressNotification(
   });
 }
 
-async function scheduleNextReminder(timestamp: number, id?: string) {
+async function scheduleNextReminder(
+  timestamp: number,
+  id?: string,
+  handledSnooze = getPendingReminderSnooze(),
+) {
   const state = useHydrationStore.getState();
   if (!state.onboardingCompleted || !state.reminders.enabled) return;
   if (
@@ -205,12 +211,14 @@ async function scheduleNextReminder(timestamp: number, id?: string) {
           ...standard,
           alarmManager: { type: AlarmType.SET_EXACT_AND_ALLOW_WHILE_IDLE },
         });
+        syncWidget(timestamp, [], handledSnooze);
         return;
       } catch {
         /* Access may have been revoked between checking and scheduling. */
       }
     }
     await notifee.createTriggerNotification(notification, standard);
+    syncWidget(timestamp, [], handledSnooze);
     return;
   }
 }
@@ -248,24 +256,28 @@ export async function handleNotificationEvent(
   detail: { notification?: { id?: string }; pressAction?: { id?: string } },
 ): Promise<void> {
   if (Platform.OS === 'ios') return;
+  if (
+    type !== EventType.ACTION_PRESS &&
+    !(
+      type === EventType.DELIVERED &&
+      detail.notification?.id?.startsWith(REMINDER_ID_PREFIX)
+    )
+  )
+    return;
+  consumePendingWidgetLogs();
   const current = useHydrationStore.getState();
   if (!current.onboardingCompleted) return;
   current.refreshDay();
   syncWidget();
-  if (
-    type === EventType.DELIVERED &&
-    detail.notification?.id?.startsWith(REMINDER_ID_PREFIX)
-  ) {
+  if (type === EventType.DELIVERED) {
     const state = useHydrationStore.getState();
     if (state.reminders.enabled) {
-      await scheduleNextReminder(
-        Date.now() + state.reminders.intervalMinutes * 60_000,
-      );
+      const fallback = Date.now() + state.reminders.intervalMinutes * 60000;
+      await scheduleNextReminder(nextWidgetReminder(fallback));
     }
     return;
   }
 
-  if (type !== EventType.ACTION_PRESS) return;
   const actionId = detail.pressAction?.id;
   const notificationId = detail.notification?.id;
 
@@ -291,9 +303,16 @@ export async function handleNotificationEvent(
   }
 }
 
+export async function reconcileWidgets() {
+  if (Platform.OS !== 'android') return;
+  const count = consumePendingWidgetLogs();
+  if (count || getPendingReminderSnooze())
+    await refreshHydrationNotifications(true);
+}
+
 export function subscribeToHydrationNotificationUpdates(): () => void {
   if (Platform.OS === 'ios') return () => {};
-  void refreshHydrationNotifications().catch(() => {});
+  void refreshHydrationNotifications(true).catch(() => {});
   return useHydrationStore.subscribe((s, prev) => {
     if (
       s.liveEnabled === prev.liveEnabled &&
@@ -302,7 +321,14 @@ export function subscribeToHydrationNotificationUpdates(): () => void {
       s.dailyGoalMl === prev.dailyGoalMl &&
       s.dayKey === prev.dayKey
     ) {
-      if (s.logs === prev.logs) return;
+      if (s.logs === prev.logs) {
+        if (
+          s.smartResetOnLog !== prev.smartResetOnLog ||
+          s.hapticsEnabled !== prev.hapticsEnabled
+        )
+          syncWidget();
+        return;
+      }
       if (
         !s.smartResetOnLog &&
         s.logs.length > prev.logs.length &&
@@ -316,7 +342,11 @@ export function subscribeToHydrationNotificationUpdates(): () => void {
         return;
       }
     }
-    void refreshHydrationNotifications().catch(() => {});
+    void refreshHydrationNotifications(
+      s.logs.at(-1)?.id.startsWith('widget-') &&
+        s.reminders === prev.reminders &&
+        s.logs.length > prev.logs.length,
+    ).catch(() => {});
   });
 }
 

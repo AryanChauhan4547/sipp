@@ -1,0 +1,223 @@
+<LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:padding="7dp"
+    android:background="@drawable/sipp_surface" xmlns:android="http://schemas.android.com/apk/res/android">
+  <TextView
+    android:layout_width="wrap_content"
+    android:layout_height="21dp"
+    android:text="Sipp"
+    android:textSize="15sp"
+    android:textColor="#162B38"
+    android:gravity="center"
+    android:textStyle="bold"
+    android:includeFontPadding="false"
+    android:maxLines="1"
+    android:drawableStart="@drawable/sipp_cup"
+    android:drawablePadding="5dp"
+    android:layout_gravity="start"
+    android:layout_marginStart="5dp"
+    android:autoSizeTextType="uniform"
+    android:autoSizeMinTextSize="9sp"
+    android:autoSizeMaxTextSize="15sp"
+    android:id="@+id/sipp_header" />
+  <FrameLayout
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1"
+    android:layout_marginVertical="3dp">
+    <ImageView
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:src="@drawable/sipp_wave"
+    android:scaleType="fitXY"
+    android:id="@+id/sipp_art" />
+    <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:gravity="bottom"
+    android:padding="7dp">
+      <TextView
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:text="1,550 / 3,000 ml"
+    android:textSize="21sp"
+    android:textColor="#162B38"
+    android:gravity="start"
+    android:textStyle="bold"
+    android:includeFontPadding="false"
+    android:maxLines="1"
+    android:id="@+id/sipp_volume" />
+      <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="21dp"
+    android:orientation="horizontal"
+    android:gravity="center">
+        <TextView
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:text="52% Completed"
+    android:textSize="12sp"
+    android:textColor="#162B38"
+    android:gravity="start|center_vertical"
+    android:textStyle="normal"
+    android:includeFontPadding="false"
+    android:maxLines="1"
+    android:layout_weight="1"
+    android:id="@+id/sipp_percent" />
+        <TextView
+    android:layout_width="wrap_content"
+    android:layout_height="match_parent"
+    android:text="🔥 14 Days Streak"
+    android:textSize="11sp"
+    android:textColor="#162B38"
+    android:gravity="center"
+    android:textStyle="bold"
+    android:includeFontPadding="false"
+    android:maxLines="1"
+    android:paddingHorizontal="7dp"
+    android:background="@drawable/sipp_pill"
+    android:id="@+id/sipp_streak" />
+      </LinearLayout>
+    </LinearLayout>
+  </FrameLayout>
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="43dp"
+    android:orientation="horizontal"
+    android:gravity="center">
+    <TextView
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:text="+150ml&#10;(Cup)"
+    android:textSize="12sp"
+    android:textColor="#162B38"
+    android:gravity="center"
+    android:textStyle="bold"
+    android:includeFontPadding="false"
+    android:maxLines="2"
+    android:layout_weight="1"
+    android:layout_margin="2dp"
+    android:background="@drawable/sipp_tile"
+    android:id="@+id/sipp_ml150" />
+    <TextView
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:text="+250ml&#10;(Glass)"
+    android:textSize="12sp"
+    android:textColor="#162B38"
+    android:gravity="center"
+    android:textStyle="bold"
+    android:includeFontPadding="false"
+    android:maxLines="2"
+    android:layout_weight="1"
+    android:layout_margin="2dp"
+    android:background="@drawable/sipp_tile"
+    android:id="@+id/sipp_ml250" />
+    <TextView
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:text="+500ml&#10;(Bottle)"
+    android:textSize="12sp"
+    android:textColor="#162B38"
+    android:gravity="center"
+    android:textStyle="bold"
+    android:includeFontPadding="false"
+    android:maxLines="2"
+    android:layout_weight="1"
+    android:layout_margin="2dp"
+    android:background="@drawable/sipp_tile"
+    android:id="@+id/sipp_ml500" />
+    <TextView
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:text="+750ml&#10;(Flask)"
+    android:textSize="12sp"
+    android:textColor="#162B38"
+    android:gravity="center"
+    android:textStyle="bold"
+    android:includeFontPadding="false"
+    android:maxLines="2"
+    android:layout_weight="1"
+    android:layout_margin="2dp"
+    android:background="@drawable/sipp_tile"
+    android:id="@+id/sipp_ml750" />
+  </LinearLayout>
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="35dp"
+    android:orientation="horizontal"
+    android:gravity="center">
+    <TextView
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:text="💧 Water"
+    android:textSize="11sp"
+    android:textColor="#162B38"
+    android:gravity="center"
+    android:textStyle="bold"
+    android:includeFontPadding="false"
+    android:maxLines="1"
+    android:layout_weight="1.1"
+    android:layout_margin="2dp"
+    android:autoSizeTextType="uniform"
+    android:autoSizeMinTextSize="9sp"
+    android:autoSizeMaxTextSize="12sp"
+    android:background="@drawable/sipp_active"
+    android:id="@+id/sipp_water" />
+    <TextView
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:text="⚡ Electrolytes"
+    android:textSize="11sp"
+    android:textColor="#162B38"
+    android:gravity="center"
+    android:textStyle="bold"
+    android:includeFontPadding="false"
+    android:maxLines="1"
+    android:layout_weight="1.55"
+    android:layout_margin="2dp"
+    android:autoSizeTextType="uniform"
+    android:autoSizeMinTextSize="9sp"
+    android:autoSizeMaxTextSize="12sp"
+    android:background="@drawable/sipp_pill"
+    android:id="@+id/sipp_electrolytes" />
+    <TextView
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:text="🍵 Tea"
+    android:textSize="11sp"
+    android:textColor="#162B38"
+    android:gravity="center"
+    android:textStyle="bold"
+    android:includeFontPadding="false"
+    android:maxLines="1"
+    android:layout_weight="0.85"
+    android:layout_margin="2dp"
+    android:autoSizeTextType="uniform"
+    android:autoSizeMinTextSize="9sp"
+    android:autoSizeMaxTextSize="12sp"
+    android:background="@drawable/sipp_pill"
+    android:id="@+id/sipp_tea" />
+    <TextView
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:text="+ Add"
+    android:textSize="11sp"
+    android:textColor="#162B38"
+    android:gravity="center"
+    android:textStyle="bold"
+    android:includeFontPadding="false"
+    android:maxLines="1"
+    android:layout_weight="0.79"
+    android:layout_margin="2dp"
+    android:autoSizeTextType="uniform"
+    android:autoSizeMinTextSize="9sp"
+    android:autoSizeMaxTextSize="12sp"
+    android:background="@drawable/sipp_pill"
+    android:id="@+id/sipp_add" />
+  </LinearLayout>
+</LinearLayout>

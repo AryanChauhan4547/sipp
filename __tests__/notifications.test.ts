@@ -1,6 +1,7 @@
 import notifee, { EventType } from '@notifee/react-native';
 import {
   handleNotificationEvent,
+  reconcileWidgets,
   requestReminderPermission,
   refreshHydrationNotifications,
 } from '../src/services/notifications';
@@ -13,7 +14,18 @@ jest.mock('react-native-mmkv', () => ({
   }),
 }));
 jest.mock('react-native', () => ({ Platform: { OS: 'android' } }));
-jest.mock('expo', () => ({ requireOptionalNativeModule: () => null }));
+jest.mock('expo', () => {
+  const bridge = {
+    pending: () => '[]',
+    nextReminder: () => 0,
+    snooze: jest.fn(() => 0),
+    syncStateToWidgets: jest.fn(),
+  };
+  return {
+    requireOptionalNativeModule: (name: string) =>
+      name === 'SippWidget' ? bridge : null,
+  };
+});
 jest.mock('@notifee/react-native', () => ({
   __esModule: true,
   default: {
@@ -74,4 +86,30 @@ it('snoozes for 15 minutes and resumes tomorrow after reaching goal', async () =
     { type: 0, timestamp: new Date(2026, 11, 14, 7).getTime() },
   );
   expect(await requestReminderPermission()).toBe(false);
+});
+
+it('schedules the widget snooze with Notifee and acknowledges it only after scheduling', async () => {
+  const widget = jest
+    .requireMock('expo')
+    .requireOptionalNativeModule('SippWidget');
+  const deferred = Date.now() + 2 * 3600000;
+  widget.snooze.mockReturnValue(deferred);
+  try {
+    await reconcileWidgets();
+    expect(notifee.createTriggerNotification).toHaveBeenCalledTimes(1);
+    expect(notifee.createTriggerNotification).toHaveBeenCalledWith(
+      expect.anything(),
+      { type: 0, timestamp: deferred },
+    );
+    const calls = widget.syncStateToWidgets.mock.calls.map(([json]: [string]) =>
+      JSON.parse(json),
+    );
+    expect(calls[0].handledSnooze).toBeUndefined();
+    expect(calls.at(-1)).toMatchObject({
+      handledSnooze: deferred,
+      nextReminderEpochMs: deferred,
+    });
+  } finally {
+    widget.snooze.mockReturnValue(0);
+  }
 });

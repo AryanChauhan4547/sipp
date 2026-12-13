@@ -89,6 +89,7 @@ const config: ExpoConfig = {
     ],
     './plugins/withIosLiveActivity.ts',
     './plugins/withAndroidHydration.ts',
+    './plugins/withSippAndroidWidgets.ts',
   ],
 };
 

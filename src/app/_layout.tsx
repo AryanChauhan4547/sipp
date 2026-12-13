@@ -12,6 +12,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useSippTheme } from '../theme/colors';
 import {
   subscribeToForegroundNotificationActions,
+  reconcileWidgets,
   subscribeToHydrationNotificationUpdates,
 } from '../services/notifications';
 import { subscribeToLiveActivityUpdates } from '../services/liveActivitySync';
@@ -53,6 +54,7 @@ export default function RootLayout() {
     const refreshOnForeground = (state: AppStateStatus) => {
       if (state === 'active') {
         useHydrationStore.getState().refreshDay();
+        void reconcileWidgets().catch(() => {});
         scheduleDayRefresh();
       } else if (dayRefreshTimer) {
         clearTimeout(dayRefreshTimer);
@@ -66,6 +68,7 @@ export default function RootLayout() {
       'change',
       refreshOnForeground,
     );
+    void reconcileWidgets().catch(() => {});
     const unsubscribeStore = subscribeToHydrationNotificationUpdates();
     const unsubscribeEvents = subscribeToForegroundNotificationActions();
     const unsubscribeLiveActivity = subscribeToLiveActivityUpdates();
@@ -87,6 +90,8 @@ export default function RootLayout() {
         <Tabs
           screenOptions={{
             headerShown: false,
+            animation: 'fade',
+            transitionSpec: { animation: 'timing', config: { duration: 180 } },
             tabBarActiveTintColor: theme.accent,
             tabBarInactiveTintColor: theme.inkFaint,
             tabBarHideOnKeyboard: true,
