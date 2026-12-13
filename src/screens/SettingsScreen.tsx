@@ -1,4 +1,10 @@
-import Constants from 'expo-constants';
+import {
+  exportBackup,
+  pickBackup,
+  BackupTooLarge,
+} from '../services/backupFiles';
+import { restoredState, type HydrationBackup } from '../utils/hydrationBackup';
+import { version } from '../../package.json';
 import { isOffline } from '../utils/network';
 import { useState, useCallback, type ReactNode } from 'react';
 import {
@@ -209,6 +215,125 @@ function Item({
         />
       )}
     </View>
+  );
+}
+function countLabel(count: number, noun: string) {
+  return count + ' ' + noun + (count === 1 ? '' : 's');
+}
+function BackupSection() {
+  const theme = useSippTheme();
+  const [pending, setPending] = useState<HydrationBackup | null>(null);
+  const [busy, setBusy] = useState<'export' | 'restore' | null>(null);
+  const [message, setMessage] = useState('');
+  const currentLogs = useHydrationStore((s) => s.logs.length);
+  const currentVessels = useHydrationStore((s) => s.vessels.length);
+  async function select(action: 'export' | 'restore') {
+    if (busy) return;
+    setBusy(action);
+    setMessage('');
+    try {
+      if (action === 'export') await exportBackup();
+      else setPending(await pickBackup());
+    } catch (error) {
+      setMessage(
+        error instanceof BackupTooLarge
+          ? 'Sipp backups must be 16 MB or smaller.'
+          : action === 'restore'
+            ? 'Unable to read a valid Sipp backup. Your data is unchanged.'
+            : 'Unable to export. Check storage and sharing availability.',
+      );
+    } finally {
+      setBusy(null);
+    }
+  }
+  function restore() {
+    if (!pending) return;
+    try {
+      useHydrationStore.setState(restoredState(pending));
+      setMessage(
+        'Backup restored. ' +
+          countLabel(pending.logs.length, 'log') +
+          ' and ' +
+          countLabel(pending.vessels.length, 'vessel') +
+          ' loaded.',
+      );
+    } catch {
+      setMessage('Could not save your backup. Check available storage.');
+    } finally {
+      setPending(null);
+    }
+  }
+  return (
+    <>
+      <Group name="DATA & BACKUP">
+        <Item
+          title="Export Backup (JSON)"
+          hint="Save an unencrypted copy of your Sipp data"
+          allow={!busy}
+          onPress={() => void select('export')}
+        />
+        <Item
+          title="Restore from Backup"
+          allow={!busy}
+          last
+          onPress={() => void select('restore')}
+        />
+      </Group>
+      {(busy || message) && (
+        <Text
+          style={{
+            color: theme.inkMuted,
+            fontSize: 13,
+            paddingHorizontal: 12,
+            marginTop: 8,
+          }}
+          accessibilityLiveRegion="polite"
+        >
+          {busy
+            ? busy === 'export'
+              ? 'Preparing backup…'
+              : 'Opening backup…'
+            : message}
+        </Text>
+      )}
+      {pending && (
+        <Sheet title="Restore from Backup" close={() => setPending(null)}>
+          <Text style={{ fontSize: 16, fontWeight: '600' }}>
+            Sipp · {pending.dayKey}
+          </Text>
+          <Text>
+            {countLabel(pending.logs.length, 'log')} ·{' '}
+            {countLabel(pending.vessels.length, 'vessel')} ·{' '}
+            {pending.baseGoal.toLocaleString('en-US')} ml base goal
+          </Text>
+          <Text style={{ color: theme.inkMuted, lineHeight: 20 }}>
+            This replaces your current {countLabel(currentLogs, 'log')},{' '}
+            {countLabel(currentVessels, 'vessel')}, daily goals, reminders and
+            preferences. Export your current data first to keep a copy.
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={restore}
+            style={{
+              backgroundColor: theme.danger,
+              padding: 15,
+              borderRadius: 12,
+            }}
+          >
+            <Text
+              style={{
+                color: theme.background,
+                textAlign: 'center',
+                fontWeight: '600',
+              }}
+            >
+              Replace Sipp data
+            </Text>
+          </Pressable>
+          <Chip label="Cancel" action={() => setPending(null)} />
+        </Sheet>
+      )}
+    </>
   );
 }
 const initial = {
@@ -444,6 +569,7 @@ export function SettingsScreen() {
           )}
         />
       </Group>
+      <BackupSection />
       <Group name="DATA & PRIVACY">
         <Item
           title="Export Data (CSV)"
@@ -486,7 +612,7 @@ export function SettingsScreen() {
           Developed by Aryan Chauhan
         </Text>
         <Text style={{ fontSize: 12, color: theme.inkMuted }}>
-          Sipp {Constants.expoConfig?.version}
+          Sipp {version}
         </Text>
       </View>
       {!!error && <Text style={{ color: theme.danger }}>{error}</Text>}
