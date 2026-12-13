@@ -8,6 +8,7 @@ import {
   useWindowDimensions,
   Platform,
   ScrollView,
+  StyleSheet,
 } from 'react-native';
 import {
   GestureHandlerRootView,
@@ -19,6 +20,8 @@ import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withSpring,
+  withTiming,
+  Easing,
 } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { useSippTheme } from '../theme/colors';
@@ -64,6 +67,7 @@ export function Header({
   );
 }
 const icons = {
+  chevron: 'M9 5L16 12L9 19',
   heart: 'M12 21 3.6 12.5A5.6 5.6 0 0 1 12 5.1a5.6 5.6 0 0 1 8.4 7.4Z',
   copy: 'M9 8h10q2 0 2 2v10q0 2-2 2H9q-2 0-2-2V10q0-2 2-2ZM16 5V4q0-2-2-2H5Q3 2 3 4v10q0 2 1 2',
   network:
@@ -146,10 +150,13 @@ export function Sheet({
   const short = useWindowDimensions().height < 620;
   const t = useSippTheme(),
     insets = useSafeAreaInsets(),
-    y = useSharedValue(88);
+    y = useSharedValue(0),
+    entered = useSharedValue(0);
   useEffect(() => {
-    y.set(withSpring(0, springs.sheet));
-  }, [y]);
+    entered.set(
+      withTiming(1, { duration: 320, easing: Easing.bezier(0.22, 1, 0.36, 1) }),
+    );
+  }, [entered]);
   const drag = Gesture.Pan()
     .onUpdate((e) => {
       y.set(Math.max(0, e.translationY));
@@ -158,12 +165,24 @@ export function Sheet({
       if (ok && (y.value > 80 || e.velocityY > 650)) runOnJS(close)();
       else y.set(withSpring(0, springs.sheet));
     });
+  const backdrop = useAnimatedStyle(() => ({
+    opacity: entered.value * Math.max(0, 1 - y.value / 300),
+  }));
   const style = useAnimatedStyle(() => ({
-    transform: [{ translateY: y.value }],
+    opacity: Math.min(1, entered.value * 2),
+    transform: [{ translateY: y.value + (1 - entered.value) * 116 }],
   }));
   return (
     <Modal transparent visible onRequestClose={close}>
-      <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#16232B55' }}>
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: '#16232B55' },
+            backdrop,
+          ]}
+        />
         <KeyboardAvoidingView
           behavior={
             Platform.OS === 'ios'

@@ -15,6 +15,7 @@ import { Gyroscope } from 'expo-sensors';
 import { useFocusEffect } from 'expo-router';
 import {
   useFrameCallback,
+  useReducedMotion,
   useSharedValue,
   useDerivedValue,
   withSpring,
@@ -41,6 +42,7 @@ export function LiquidWaveCanvas({
   event: number;
   celebrate: number;
 }) {
+  const reduced = useReducedMotion();
   const time = useSharedValue(0),
     tilt = useSharedValue(0),
     impact = useSharedValue(-5000),
@@ -67,10 +69,10 @@ export function LiquidWaveCanvas({
         sub: ReturnType<typeof Gyroscope.addListener> | undefined;
       function activate(active: boolean) {
         const token = ++generation;
-        frames.setActive(active);
+        frames.setActive(active && !reduced);
         sub?.remove();
         tilt.set(0);
-        if (!gyro || !active || Platform.OS === 'web') return;
+        if (reduced || !gyro || !active || Platform.OS === 'web') return;
         let f = 0;
         void Gyroscope.isAvailableAsync()
           .then((ok) => {
@@ -92,22 +94,24 @@ export function LiquidWaveCanvas({
         l.remove();
         activate(false);
       };
-    }, [frames, gyro, tilt]),
+    }, [frames, gyro, tilt, reduced]),
   );
   useEffect(() => {
-    if (event) {
+    if (event && !reduced) {
       source.set(w * 0.72);
       impact.set(time.value);
       play.set(time.value);
     }
-  }, [event, source, w, time, impact, play]);
+  }, [event, source, w, time, impact, play, reduced]);
   useEffect(() => {
-    if (celebrate) party.set(time.value);
-  }, [celebrate, time, party]);
+    if (celebrate && !reduced) party.set(time.value);
+  }, [celebrate, time, party, reduced]);
   const slide = useDerivedValue(() =>
     withSpring(tilt.value * w * 0.005, springs.buoyant),
   );
-  const x = useDerivedValue(() => w * 0.72 + slide.value);
+  const x = useDerivedValue(
+    () => w * (0.72 + 0.014 * Math.sin(time.value * 0.00135)) + slide.value,
+  );
   const scale = Math.min(1.18, w / 366, h / 690);
   function surface(px: number, back = false) {
     'worklet';
@@ -129,7 +133,9 @@ export function LiquidWaveCanvas({
       slope * (px - w * 0.5) +
       scale *
         (Math.sin(
-          (px * 6.3) / w + 0.64 * Math.sin(t * 0.0016) + (back ? 1.6 : 0),
+          (px * 6.3) / w +
+            0.78 * Math.sin(t * 0.00145) +
+            (back ? 1.6 + 0.36 * Math.sin(t * 0.001) : 0),
         ) *
           22 +
           Math.sin((px * 11) / w - t * 0.001) * 4 +
@@ -174,14 +180,21 @@ export function LiquidWaveCanvas({
   });
   const glint = usePathValue((p) => {
     'worklet';
-    p.moveTo(w * 0.5, surface(w * 0.5) + 8);
-    for (let i = 51; i <= 86; i++) {
-      const px = (w * i) / 100;
+    // A narrow reflection follows the moving crest and tap ripples.
+    const phase = time.value * 0.00145;
+    const center = 0.73 - 0.12 * Math.sin(phase);
+    const span = 0.27 + 0.05 * Math.cos(phase);
+    const start = w * (center - span / 2);
+    const step = (w * span) / 36;
+    const depth = 6 + 2 * Math.sin(phase + 1);
+    p.moveTo(start, surface(start) + 8);
+    for (let i = 1; i <= 36; i++) {
+      const px = start + i * step;
       p.lineTo(px, surface(px) + 8);
     }
-    for (let i = 86; i >= 50; i--) {
-      const px = (w * i) / 100;
-      p.lineTo(px, surface(px) + 8 + Math.sin(((i - 50) / 36) * Math.PI) * 8);
+    for (let i = 36; i >= 0; i--) {
+      const px = start + i * step;
+      p.lineTo(px, surface(px) + 8 + Math.sin((i / 36) * Math.PI) * depth);
     }
     p.close();
   });
@@ -190,6 +203,7 @@ export function LiquidWaveCanvas({
     draw(p, false, true);
   });
   const touch = Gesture.Pan()
+    .enabled(!reduced)
     .minDistance(0)
     .onBegin((e) => {
       if (
@@ -253,25 +267,38 @@ function Particle({
 }) {
   const burst = i >= 10,
     bubble = i >= 6 && !burst;
-  const t = useDerivedValue(
-    () => (time.value - (burst ? party.value : impact.value)) / 1000,
+  // Stagger the drops and use a short ballistic arc above the contact point.
+  const delay = burst ? (i % 5) * 0.045 : bubble ? (i - 6) * 0.07 : 0;
+  const life = burst ? 1.25 : bubble ? 1.05 : 0.72;
+  const speed = burst ? 340 + ((i * 47) % 145) : 190 + i * 21;
+  const t = useDerivedValue(() =>
+    Math.max(
+      0,
+      Math.min(
+        life,
+        (time.value - (burst ? party.value : impact.value)) / 1000 - delay,
+      ),
+    ),
   );
   const transform = useDerivedValue(() => [
     {
       translateX: burst
-        ? (i * 79) % w
-        : source.value + (i % 2 ? 1 : -1) * (22 + t.value * (80 + i * 12)),
+        ? ((i * 79) % w) + Math.sin(i * 8) * 48 * t.value
+        : source.value +
+          (i % 2 ? 1 : -1) *
+            (bubble
+              ? 29 + (i - 6) * 9 + 7 * Math.sin(t.value * 6 + i)
+              : 20 + t.value * (78 + i * 13)),
     },
     {
       translateY:
         y.value +
-        (bubble
-          ? 110 - t.value * 150
-          : -(burst ? 400 : 220 + i * 16) * t.value + 350 * t.value ** 2),
+        (bubble ? 65 - t.value * 166 : -speed * t.value + 350 * t.value ** 2),
     },
+    { scale: 0.7 + 0.45 * Math.sin((Math.PI * t.value) / life) },
   ]);
-  const opacity = useDerivedValue(() =>
-    Math.max(0, 1 - t.value / (burst ? 1.4 : 0.94)),
+  const opacity = useDerivedValue(
+    () => Math.min(1, t.value * 18) * (1 - (t.value / life) ** 2),
   );
   return (
     <Group transform={transform} opacity={opacity}>
@@ -302,7 +329,9 @@ function Bubble({
   time: N;
   i: number;
 }) {
-  const p = useDerivedValue(() => (time.value / 9500 + i * 0.297) % 1);
+  const p = useDerivedValue(
+    () => (time.value / (7700 + (i % 4) * 900) + i * 0.297) % 1,
+  );
   const x = useDerivedValue(
     () => w * ((i * 0.237 + 0.085) % 1) + Math.sin(p.value * 8) * 6,
   );

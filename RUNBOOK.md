@@ -67,7 +67,7 @@ adb install -r android/app/build/outputs/apk/release/app-release.apk
 1. Open Sipp, enable notifications and reminders, then place Hero Tracker, Quick-Add, Hydro Ring and Drink Reminder on the launcher.
 2. Leave Sipp in the background. Select Electrolytes on Hero and tap 250 ml. Expect 300 ml of net hydration on the widgets and a 250 ml Electrolytes log in Sipp. The Home button stays Water.
 3. Tap Quick-Add 200 ml, toggle Log Now to 500 ml, then log once. All gauges should update without opening Sipp. Snooze 1h should move the next alert past quiet hours if needed.
-4. Open Custom and enter an amount. Reopen Sipp twice to check for duplicates. Check goal pause, midnight rollover and each widget after reboot.
+4. Open Custom and choose a drink and vessel. Use Add / Edit for a new capacity. Reopen Sipp twice to check for duplicates. Check goal pause, midnight rollover and each widget after reboot.
 
 ## Store builds
 

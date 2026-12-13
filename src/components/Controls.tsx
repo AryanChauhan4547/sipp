@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import Animated, {
   useAnimatedStyle,
+  useSharedValue,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
@@ -26,6 +27,29 @@ import {
   type VesselIconKey,
   type Vessel,
 } from '../store/vessels';
+
+// Short press-in followed by a longer, non-overshooting release.
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+export function MotionPressable({
+  style,
+  ...props
+}: Omit<
+  React.ComponentProps<typeof Pressable>,
+  'style' | 'onPressIn' | 'onPressOut'
+> & { style?: StyleProp<ViewStyle> }) {
+  const scale = useSharedValue(1);
+  const motion = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+  return (
+    <AnimatedPressable
+      {...props}
+      style={[style, motion]}
+      onPressIn={() => scale.set(withTiming(0.965, { duration: 90 }))}
+      onPressOut={() => scale.set(withTiming(1, { duration: 185 }))}
+    />
+  );
+}
 
 export function Choice({
   active = false,
@@ -53,17 +77,16 @@ export function Choice({
     transform: [{ scale: withSpring(active ? 1 : 0.985, springs.snappy) }],
   }));
   return (
-    <Pressable
+    <MotionPressable
       accessibilityRole="button"
       accessibilityState={{ selected: active }}
       accessibilityLabel={label}
       onPress={action}
-      style={({ pressed }) => ({ opacity: pressed ? 0.76 : 1 })}
     >
       <Animated.View style={[styles.choice, style, motion]}>
         {children}
       </Animated.View>
-    </Pressable>
+    </MotionPressable>
   );
 }
 export function Chip({
@@ -117,18 +140,18 @@ export function Action({
 }) {
   const t = useSippTheme();
   return (
-    <Pressable
+    <MotionPressable
       accessibilityRole="button"
       disabled={disabled}
       accessibilityState={{ disabled }}
       onPress={onPress}
-      style={({ pressed }) => [
+      style={[
         styles.action,
         {
           flex: primary ? 1.6 : 1,
           flexDirection: 'row',
           gap: 6,
-          opacity: disabled ? 0.48 : pressed ? 0.75 : 1,
+          opacity: disabled ? 0.48 : 1,
           borderColor: primary ? matte.slate : t.line,
           backgroundColor: primary ? matte.slate : t.surface,
         },
@@ -146,7 +169,7 @@ export function Action({
       >
         {label}
       </Text>
-    </Pressable>
+    </MotionPressable>
   );
 }
 

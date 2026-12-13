@@ -13,6 +13,7 @@ import Animated, {
   runOnJS,
   withSpring,
   FadeInUp,
+  FadeOut,
 } from 'react-native-reanimated';
 import { useHydrationStore } from '../store/hydrationStore';
 import { DRINK_TYPES, type DrinkType } from '../store/hydrationMath';
@@ -21,6 +22,7 @@ import { getExpectedPaceMl, late, caffeine } from '../store/smart';
 import { useSippTheme } from '../theme/colors';
 import { DRINK_CATALOG, matte } from '../theme/tokens';
 import { Header, Text, Sheet, Legend, Icon, row } from '../components/Matte';
+import { MotionPressable } from '../components/Controls';
 import { DrinkSheet, Boosts } from '../components/DrinkSheet';
 import { VolumeDialer } from '../components/VolumeDialer';
 import { MultiDrinkArc } from '../components/MultiDrinkArc';
@@ -296,7 +298,9 @@ export function HomeScreen() {
           >
             {(notice || warning) && (
               <Animated.View
-                entering={FadeInUp.duration(170)}
+                key={notice?.id ?? 'caffeine'}
+                entering={FadeInUp.duration(210)}
+                exiting={FadeOut.duration(145)}
                 style={{
                   alignSelf: h < 580 ? 'flex-start' : 'center',
                   maxWidth: h < 580 ? '55%' : '100%',
@@ -370,7 +374,7 @@ export function HomeScreen() {
                   </Text>
                 </Animated.View>
               </GestureDetector>
-              <Pressable
+              <MotionPressable
                 accessibilityRole="button"
                 accessibilityLabel="Drink"
                 onPress={() => open('Drink')}
@@ -391,7 +395,7 @@ export function HomeScreen() {
                 >
                   Drink
                 </Text>
-              </Pressable>
+              </MotionPressable>
             </View>
           </View>
         </>
