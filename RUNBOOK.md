@@ -17,10 +17,10 @@ To build the same test APK locally when the Android SDK is installed:
 ```sh
 npm ci
 npx expo prebuild --platform android --clean --no-install
-cd android && ./gradlew --no-daemon assembleDebug
+cd android && ./gradlew --no-daemon :app:assembleRelease
 ```
 
-The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`.
+The APK is written to `android/app/build/outputs/apk/release/app-release.apk`.
 
 An EAS preview build remains available when Expo sign-in is set up:
 
