@@ -1,9 +1,7 @@
-import { Chip } from '../components/Controls';
-import { breakdown, challenges, caffeine } from '../store/smart';
-import { DRINK_GRADIENTS, useSippTheme } from '../theme/colors';
+import { useSippTheme } from '../theme/colors';
 import { send } from '../services/export';
-import { useRef, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRef, useMemo, useState, useEffect } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   runOnJS,
@@ -11,15 +9,34 @@ import Animated, {
   useSharedValue,
   withSpring,
   withTiming,
+  useDerivedValue,
+  withDelay,
+  LinearTransition,
+  FadeOut,
 } from 'react-native-reanimated';
 import { GlassCard } from '../components/GlassCard';
-import { HydrationBarChart } from '../components/HydrationBarChart';
+
 import { useHydrationStore } from '../store/hydrationStore';
 import {
   aggregateHistory,
   getLocalDateKey,
   type HydrationLog,
 } from '../store/hydrationMath';
+
+import { Header, row, Text, Icon, Legend, Sheet } from '../components/Matte';
+import {
+  Canvas,
+  Group,
+  Rect,
+  DashPathEffect,
+  Line,
+  vec,
+} from '@shopify/react-native-skia';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { RollingOdometer } from '../components/RollingOdometer';
+import { DRINK_CATALOG, matte } from '../theme/tokens';
+import { completion, getDailyDrinkBreakdown, type Mix } from '../store/summary';
+import { springs } from '../motion/springs';
 
 function LogRow({
   log,
@@ -79,401 +96,425 @@ function LogRow({
     </View>
   );
 }
-
+function Bar({
+  mix,
+  x,
+  w,
+  scale,
+  index,
+}: {
+  mix: Mix;
+  x: number;
+  w: number;
+  scale: number;
+  index: number;
+}) {
+  const grow = useSharedValue(0);
+  useEffect(() => {
+    grow.value = withDelay(index * 24, withSpring(1, { ...springs.buoyant, overshootClamping: true }));
+  }, [grow, index]);
+  const transform = useDerivedValue(() => [
+    { translateY: 162 },
+    { scaleY: Math.min(1, grow.value) },
+    { translateY: -162 },
+  ]);
+  const total = mix.reduce((v, m) => v + m.net, 0) * scale;
+  return (
+    <Group
+      transform={transform}
+      clip={{
+        rect: { x, y: 162 - total, width: w, height: total },
+        rx: 4,
+        ry: 4,
+      }}
+    >
+      {mix.map((m, i) => (
+        <Rect
+          key={m.type}
+          x={x}
+          width={w}
+          y={162 - scale * mix.slice(0, i + 1).reduce((n, r) => n + r.net, 0)}
+          height={m.net * scale}
+          color={DRINK_CATALOG[m.type].color}
+        />
+      ))}
+    </Group>
+  );
+}
+function bestStreak(
+  logs: HydrationLog[],
+  goals: Record<string, number>,
+  base: number,
+) {
+  const days = new Map<string, number>();
+  for (const l of logs) {
+    const k = getLocalDateKey(new Date(l.loggedAt));
+    days.set(k, (days.get(k) ?? 0) + l.hydrationMl);
+  }
+  let best = 0,
+    last = 0,
+    run = 0;
+  for (const [day, n] of [...days].sort()) {
+    if (n < (goals[day] ?? base)) continue;
+    const d = Date.parse(day);
+    run = d - last === 86400000 ? run + 1 : 1;
+    best = Math.max(best, run);
+    last = d;
+  }
+  return best;
+}
 export function AnalyticsScreen() {
-  const theme = useSippTheme();
-  const [period, setPeriod] = useState<7 | 30>(7);
-  const goal = useHydrationStore((state) => state.dailyGoalMl);
-  const logs = useHydrationStore((state) => state.logs);
-  const dayKey = useHydrationStore((state) => state.dayKey);
-  const earnedMilestones = useHydrationStore((state) => state.earnedMilestones);
-  const today = useMemo(() => new Date(`${dayKey}T12:00:00`), [dayKey]);
-  const deleteLog = useHydrationStore((state) => state.deleteLog);
-  const streak = useHydrationStore((s) => s.getStreak());
+  const state = useHydrationStore(),
+    { logs, dayKey, dailyGoalMl: goal } = state,
+    theme = useSippTheme(),
+    top = useSafeAreaInsets().top;
+  const [period, periodTo] = useState<7 | 30>(7),
+    [selected, select] = useState(''),
+    [width, measure] = useState(280),
+    [show, setShow] = useState(false),
+    [error, E] = useState(false);
+  const card = useRef<React.ElementRef<typeof View>>(null),
+    streak = state.getStreak();
   const history = useMemo(
-    () => aggregateHistory(logs, goal, today, 30).slice(-period),
-    [goal, logs, period, today],
+    () =>
+      aggregateHistory(logs, goal, new Date(dayKey + 'T12:00:00'), period * 2),
+    [logs, goal, dayKey, period],
   );
-  const [chartWidth, setChartWidth] = useState(310);
-  const avg = Math.round(
-    history.reduce((sum, item) => sum + item.intakeMl, 0) /
-      Math.max(1, history.length),
+  const days = history.slice(-period),
+    date = days.some((d) => d.date === selected) ? selected : dayKey;
+  const mixes = useMemo(
+    () =>
+      history.slice(-period).map((d) => getDailyDrinkBreakdown(logs, d.date)),
+    [history, period, logs],
   );
-  const peak = Math.max(goal, ...history.map((item) => item.intakeMl));
-  const [selected, select] = useState('');
-  const date = history.some((h) => h.date === selected) ? selected : dayKey;
-  const todayLogs = logs
-    .filter((l) => getLocalDateKey(new Date(l.loggedAt)) === date)
-    .reverse();
-  const totals = breakdown(todayLogs);
-  const card = useRef<React.ElementRef<typeof View>>(null);
-  const state = useHydrationStore();
-  const [error, E] = useState(false);
-  const total = totals.reduce((n, r) => n + r.ml, 0);
-  const net = totals.reduce((n, r) => n + r.net, 0);
-  const target = state.goals[date] ?? state.baseGoal;
+  const { rows, mix, rawMl, effectiveMl, caffeineMg } =
+    mixes[days.findIndex((d) => d.date === date)];
+  const target = state.goals[date] ?? (date === dayKey ? goal : state.baseGoal);
+  const avg = Math.round(days.reduce((n, d) => n + d.intakeMl, 0) / period),
+    before =
+      history.slice(0, period).reduce((n, d) => n + d.intakeMl, 0) / period;
+  const delta = before ? Math.round((avg / before - 1) * 100) : null;
+  const cell = width / period,
+    scale = 142 / Math.max(goal, ...days.map((d) => d.intakeMl)),
+    hits = days.filter(
+      (d) => d.intakeMl >= (state.goals[d.date] ?? state.baseGoal),
+    ).length;
+  const cursor = useSharedValue(-1);
+  const highlight = useDerivedValue(() => cursor.value * cell);
+  const gesture = Gesture.Pan()
+    .minDistance(0)
+    .onBegin((e) => {
+      cursor.value = Math.min(period - 1, Math.max(0, Math.floor(e.x / cell)));
+    })
+    .onUpdate((e) => {
+      cursor.value = Math.min(period - 1, Math.max(0, Math.floor(e.x / cell)));
+    })
+    .onFinalize(() => {
+      if (cursor.value >= 0) runOnJS(select)(days[cursor.value].date);
+      cursor.value = -1;
+    });
+  const thumb = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: withSpring(period === 7 ? 0 : 45, springs.snappy) },
+    ],
+  }));
+  const label = { fontSize: 13, fontWeight: '600' } as const;
   return (
     <ScrollView
-      style={[styles.page, { backgroundColor: theme.background }]}
-      contentContainerStyle={styles.content}
-      showsVerticalScrollIndicator={false}
+      style={{ backgroundColor: theme.background }}
+      contentContainerStyle={{
+        paddingHorizontal: 24,
+        paddingTop: Math.max(top + 10, 55),
+        paddingBottom: 36,
+        gap: 14,
+        width: '100%',
+        maxWidth: 610,
+        alignSelf: 'center',
+      }}
     >
-      <View style={styles.header}>
-        <Text style={[styles.eyebrow, { color: theme.accent }]}>
-          YOUR RHYTHM
-        </Text>
-        <Text style={[styles.title, { color: theme.ink }]}>Insights</Text>
-      </View>
-      <View style={styles.statRow}>
-        <GlassCard style={styles.statCard}>
-          <Text style={[styles.statIcon, { color: '#F1AA50' }]}>✦</Text>
-          <Text style={[styles.statValue, { color: theme.ink }]}>{streak}</Text>
-          <Text style={[styles.statLabel, { color: theme.inkMuted }]}>
-            day streak
-          </Text>
-        </GlassCard>
-        <GlassCard style={styles.statCard}>
-          <Text style={[styles.statIcon, { color: theme.accent }]}>↗</Text>
-          <Text style={[styles.statValue, { color: theme.ink }]}>
-            {avg.toLocaleString()}
-          </Text>
-          <Text style={[styles.statLabel, { color: theme.inkMuted }]}>
-            ml daily avg
-          </Text>
-        </GlassCard>
-      </View>
-      {[...earnedMilestones].reverse().map((milestone) => (
-        <GlassCard key={milestone} style={styles.rewardCard}>
-          <Text style={styles.rewardGlyph}>🎁</Text>
-          <View style={styles.rewardCopy}>
-            <Text style={[styles.rewardTitle, { color: theme.ink }]}>
-              {milestone}-day gift unlocked
-            </Text>
-            <Text style={[styles.rewardSubtitle, { color: theme.inkMuted }]}>
-              Your Sipp streak badge is yours.
-            </Text>
-          </View>
-          <Text style={[styles.rewardStatus, { color: theme.accent }]}>
-            UNLOCKED
-          </Text>
-        </GlassCard>
-      ))}
-      <GlassCard style={styles.chartCard}>
-        <View style={styles.chartHeader}>
-          <View>
-            <Text style={[styles.cardTitle, { color: theme.ink }]}>
-              Hydration
-            </Text>
-            <Text style={[styles.cardSub, { color: theme.inkMuted }]}>
-              Your daily intake
-            </Text>
-          </View>
+      <Header title="INSIGHTS">
+        <View style={{ ...row, gap: 10 }}>
           <View
-            style={[styles.segment, { backgroundColor: theme.surfaceRaised }]}
+            style={{
+              ...row,
+              backgroundColor: theme.surfaceRaised,
+              borderRadius: 22,
+              padding: 3,
+            }}
           >
-            {([7, 30] as const).map((value) => (
+            <Animated.View
+              style={[
+                {
+                  position: 'absolute',
+                  left: 3,
+                  width: 45,
+                  height: 30,
+                  borderRadius: 22,
+                  backgroundColor: '#4A8BAE',
+                },
+                thumb,
+              ]}
+            />
+            {([7, 30] as const).map((n) => (
               <Pressable
-                key={value}
-                onPress={() => setPeriod(value)}
-                style={[
-                  styles.segmentButton,
-                  period === value && { backgroundColor: theme.accent },
-                ]}
+                key={n}
+                style={{ width: 45, height: 30, justifyContent: 'center' }}
+                onPress={() => {
+                  periodTo(n);
+                  select('');
+                }}
               >
                 <Text
-                  style={[
-                    styles.segmentText,
-                    { color: period === value ? '#fff' : theme.inkMuted },
-                  ]}
+                  style={{
+                    ...label,
+                    color: n === period ? 'white' : theme.inkMuted,
+                    textAlign: 'center',
+                  }}
                 >
-                  {value}d
+                  {n}D
                 </Text>
               </Pressable>
             ))}
           </View>
-        </View>
-        <View
-          onLayout={(event) => setChartWidth(event.nativeEvent.layout.width)}
-          style={styles.chartArea}
-        >
-          <View
-            style={[
-              styles.goalMarker,
-              { top: 132 * (1 - goal / (peak * 1.1)) + 9 },
-            ]}
+          <Pressable
+            accessibilityLabel="Share recap"
+            onPress={() => {
+              E(false);
+              if (card.current) void send(card.current).catch(() => E(true));
+            }}
+            style={{
+              padding: 8,
+              borderWidth: 1,
+              borderColor: theme.line,
+              borderRadius: 24,
+            }}
           >
-            <View style={[styles.goalRule, { borderColor: theme.inkFaint }]} />
-            <Text style={[styles.goalText, { color: theme.inkMuted }]}>
-              {goal / 1000}L goal
-            </Text>
-          </View>
-          <HydrationBarChart
-            history={history}
-            maxValue={peak * 1.1}
-            width={chartWidth}
-            height={132}
-            color={theme.accent}
-            muted={theme.inkFaint}
-          />
+            <Icon name="share" size={18} color={theme.ink} />
+          </Pressable>
         </View>
-        <View style={styles.chartLabels}>
-          {history
-            .filter(
-              (_, index) =>
-                period === 7 || index % 5 === 0 || index === history.length - 1,
-            )
-            .map((item) => (
-              <Text
-                key={item.date}
-                style={[styles.chartLabel, { color: theme.inkMuted }]}
-              >
-                {new Date(`${item.date}T12:00:00`).toLocaleDateString(
-                  undefined,
-                  {
-                    weekday: period === 7 ? 'short' : undefined,
-                    day: period === 30 ? 'numeric' : undefined,
-                  },
-                )}
-              </Text>
-            ))}
-        </View>
-        <View style={[styles.chartLegend, { borderTopColor: theme.line }]}>
-          <View style={styles.legendItem}>
-            <View
-              style={[styles.legendDot, { backgroundColor: theme.accent }]}
-            />
-            <Text style={[styles.legendText, { color: theme.inkMuted }]}>
-              Intake
-            </Text>
-          </View>
-          <View style={styles.legendItem}>
-            <View
-              style={[styles.legendDash, { borderColor: theme.inkFaint }]}
-            />
-            <Text style={[styles.legendText, { color: theme.inkMuted }]}>
-              Daily goal
-            </Text>
-          </View>
-          <Text style={[styles.average, { color: theme.ink }]}>
-            Avg{' '}
-            <Text style={{ color: theme.accent }}>
-              {avg.toLocaleString()} ml
-            </Text>
+      </Header>
+      {error && <Text>Could not share this recap.</Text>}
+      <GlassCard>
+        <View style={row}>
+          <Text style={label}>{period === 7 ? 'WEEKLY' : '30-DAY'} RHYTHM</Text>
+          <Text style={{ ...label, color: theme.accent }}>
+            {hits}/{period} goals hit
           </Text>
         </View>
+        <GestureDetector gesture={gesture}>
+          <View
+            collapsable={false}
+            onLayout={(e) => measure(e.nativeEvent.layout.width)}
+          >
+            <Canvas
+              style={{
+                height: 164,
+                marginTop: 8,
+                borderBottomWidth: 1,
+                borderColor: theme.line,
+              }}
+            >
+              <Rect
+                x={highlight}
+                y={0}
+                height={162}
+                width={cell}
+                color={theme.accentSoft}
+              />
+              <Line
+                p1={vec(0, 162 - goal * scale)}
+                p2={vec(width, 162 - goal * scale)}
+                color={theme.inkFaint}
+                strokeWidth={1}
+              >
+                <DashPathEffect intervals={[3, 3]} />
+              </Line>
+              {days.map((d, i) => (
+                <Bar
+                  key={period + d.date}
+                  mix={mixes[i].mix}
+                  x={cell * (i + 0.22)}
+                  w={cell * 0.56}
+                  index={i}
+                  scale={scale}
+                />
+              ))}
+            </Canvas>
+            <Text
+              style={{
+                position: 'absolute',
+                backgroundColor: theme.surface,
+                paddingLeft: 6,
+                right: 0,
+                top: Math.max(0, 148 - goal * scale),
+                fontSize: 12,
+                color: theme.inkMuted,
+              }}
+            >
+              {goal.toLocaleString('en-US')} ml Goal
+            </Text>
+            <View style={{ ...row, marginBottom: 14 }}>
+              {days.map((d, i) => (
+                <Text
+                  key={d.date}
+                  style={{
+                    width: cell,
+                    textAlign: 'center',
+                    fontSize: 13,
+                    color: d.date === date ? theme.accent : theme.inkMuted,
+                  }}
+                >
+                  {period === 7
+                    ? 'SMTWTFS'[new Date(d.date + 'T12:00:00').getDay()]
+                    : i % 5 === 0
+                      ? Number(d.date.slice(-2))
+                      : ''}
+                </Text>
+              ))}
+            </View>
+            {days.map((d, i) => (
+              <Tooltip
+                key={d.date}
+                {...{ i, cursor, cell, width }}
+                text={d.date.slice(5) + ' · ' + d.intakeMl + ' ml'}
+              />
+            ))}
+          </View>
+        </GestureDetector>
+        <Legend
+          chart
+          mix={mix.map((m, i) => ({
+            ...m,
+            ml: mixes.some((d) => d.mix[i].ml) ? 1 : 0,
+          }))}
+        />
       </GlassCard>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ gap: 6 }}
-      >
-        {history
-          .slice()
-          .reverse()
-          .map((h) => (
-            <Chip
-              key={h.date}
-              label={h.date === dayKey ? 'Today' : h.date.slice(5)}
-              active={date === h.date}
-              action={() => select(h.date)}
-            />
-          ))}
-      </ScrollView>
+      <View style={{ ...row, gap: 10 }}>
+        <GlassCard style={{ flex: 1 }}>
+          <Icon name="fire" color={theme.accent} fill />
+          <Text style={{ marginTop: 6, fontSize: 22, fontWeight: '700' }}>
+            {streak} DAYS
+          </Text>
+          <Text style={{ color: theme.inkMuted, fontSize: 12 }}>
+            STREAK · Best {bestStreak(logs, state.goals, state.baseGoal)}d
+          </Text>
+        </GlassCard>
+        <GlassCard style={{ flex: 1 }}>
+          <View style={{ height: 28 }} />
+          <RollingOdometer value={avg} fontSize={21} suffix=" ml" />
+          <Text style={{ color: theme.inkMuted, fontSize: 12 }}>
+            DAILY AVG{' '}
+            {delta !== null ? '· ' + (delta > 0 ? '+' : '') + delta + '%' : ''}
+          </Text>
+        </GlassCard>
+      </View>
       <View
         ref={card}
         collapsable={false}
         style={{
-          backgroundColor: '#030b11',
-          borderRadius: 24,
-          padding: 22,
-          gap: 12,
+          backgroundColor: theme.surface,
+          borderRadius: 18,
+          borderColor: theme.line,
+          borderWidth: 1,
+          padding: 14,
+          gap: 8,
         }}
       >
-        <Text style={{ color: '#71e2ff', fontWeight: '700', letterSpacing: 2 }}>
-          SIPP / {date}
-        </Text>
-        <Text style={{ color: 'white', fontSize: 30, fontWeight: '700' }}>
-          {net} ml net · {Math.min(100, Math.floor((net * 100) / target))}%
-        </Text>
-        <Text style={{ color: '#bcdae5' }}>
-          {total} ml consumed ·{' '}
-          {Math.round(todayLogs.reduce((n, l) => n + caffeine(l), 0))} mg
-          caffeine
-        </Text>
+        <View style={row}>
+          <Text style={label}>{date === dayKey ? 'TODAY’S MIX' : date}</Text>
+          <View style={{ alignItems: 'flex-end' }}>
+            <Text style={{ fontSize: 18, fontWeight: '700' }}>
+              {rawMl.toLocaleString('en-US')} ml
+            </Text>
+            <Text style={{ color: theme.inkMuted, fontSize: 12 }}>
+              {completion(rawMl, effectiveMl, target)}% of goal
+            </Text>
+          </View>
+        </View>
         <View
           style={{
-            height: 9,
-            backgroundColor: '#20313b',
             flexDirection: 'row',
-            borderRadius: 6,
+            height: 9,
+            borderRadius: 5,
             overflow: 'hidden',
+            gap: 2,
+            backgroundColor: theme.surface,
           }}
         >
-          {totals
-            .filter((x) => x.ml)
-            .map((x) => (
+          {mix
+            .filter((m) => m.ml)
+            .map((m) => (
               <View
-                key={x.type}
+                key={m.type}
                 style={{
-                  flex: x.ml,
-                  backgroundColor: DRINK_GRADIENTS[x.type][0],
+                  backgroundColor: DRINK_CATALOG[m.type].color,
+                  flex: m.ml,
                 }}
               />
             ))}
         </View>
-        {totals
-          .filter((x) => x.ml)
-          .map((x) => (
-            <Text key={x.type} style={{ color: DRINK_GRADIENTS[x.type][0] }}>
-              ● {x.type} {x.ml} ml · {x.net} ml net
-            </Text>
+        {!rows.length && <Text>No drinks logged on this date.</Text>}
+        {mix
+          .filter((m) => m.ml)
+          .map((m) => (
+            <View key={m.type} style={row}>
+              <Text>
+                <Text style={{ color: DRINK_CATALOG[m.type].color }}>● </Text>
+                {m.type} · {m.ml.toLocaleString('en-US')} ml
+              </Text>
+              <Text
+                style={{
+                  backgroundColor: DRINK_CATALOG[m.type].badge,
+                  color: matte.slate,
+                  borderRadius: 14,
+                  overflow: 'hidden',
+                  paddingHorizontal: 9,
+                  paddingVertical: 3,
+                  fontSize: 12,
+                }}
+              >
+                {m.percent}%
+              </Text>
+            </View>
           ))}
-        <Text style={{ color: '#bcdae5' }}>Current streak ✦ {streak} days</Text>
-      </View>
-      <Chip
-        active
-        label="Share recap"
-        action={() => {
-          E(false);
-          if (card.current) void send(card.current).catch(() => E(true));
-        }}
-      />
-      {error && (
-        <Text style={{ color: theme.danger }}>Could not share this recap.</Text>
-      )}
-      <View style={styles.logHeading}>
-        <Text style={[styles.cardTitle, { color: theme.ink }]}>
-          {date === dayKey ? 'Today’s sips' : date}
-        </Text>
-        <Text style={[styles.cardSub, { color: theme.inkMuted }]}>
-          {todayLogs.length} {todayLogs.length === 1 ? 'entry' : 'entries'} ·
-          swipe to delete
-        </Text>
-      </View>
-      {todayLogs.length ? (
-        todayLogs.map((log) => (
-          <LogRow key={log.id} log={log} onDelete={() => deleteLog(log.id)} />
-        ))
-      ) : (
-        <GlassCard style={styles.emptyCard}>
-          <Text style={[styles.emptyText, { color: theme.inkMuted }]}>
-            No drinks logged on this date.
+        <View
+          style={{
+            ...row,
+            borderTopWidth: 1,
+            borderColor: theme.line,
+            paddingTop: 10,
+          }}
+        >
+          <Text style={{ fontSize: 13, color: theme.inkMuted, flex: 1 }}>
+            Net {effectiveMl.toLocaleString('en-US')} ml · Caffeine {caffeineMg}{' '}
+            mg
           </Text>
-        </GlassCard>
+          <Pressable hitSlop={8} onPress={() => setShow(true)}>
+            <Text style={{ fontSize: 13 }}>Logs ({rows.length}) ›</Text>
+          </Pressable>
+        </View>
+      </View>
+      {show && (
+        <Sheet title={'Logs · ' + date} close={() => setShow(false)}>
+          {!rows.length && <Text>No entries</Text>}
+          {rows
+            .slice()
+            .reverse()
+            .map((l) => (
+              <Animated.View
+                key={l.id}
+                layout={LinearTransition.springify()}
+                exiting={FadeOut}
+              >
+                <LogRow log={l} onDelete={() => state.deleteLog(l.id)} />
+              </Animated.View>
+            ))}
+        </Sheet>
       )}
-      <Text style={[styles.cardTitle, { color: theme.ink }]}>Challenges</Text>
-      {challenges(
-        logs,
-        streak,
-        state.reminders.quietHoursStart,
-        state.caffeineHours,
-      ).map((c) => (
-        <GlassCard key={c.name} style={{ padding: 18 }}>
-          <Text style={{ color: theme.ink, fontWeight: '600' }}>
-            {c.name} · {c.value}/{c.max} days
-          </Text>
-          <View
-            style={{
-              marginTop: 12,
-              backgroundColor: theme.line,
-              height: 6,
-              borderRadius: 3,
-            }}
-          >
-            <View
-              style={{
-                height: 6,
-                borderRadius: 3,
-                width: `${(100 * c.value) / c.max}%`,
-                backgroundColor: theme.accent,
-              }}
-            />
-          </View>
-        </GlassCard>
-      ))}
     </ScrollView>
   );
 }
-
 const styles = StyleSheet.create({
-  page: { flex: 1 },
-  content: { paddingHorizontal: 22, paddingTop: 22, paddingBottom: 36 },
-  header: { marginBottom: 20 },
-  eyebrow: {
-    fontSize: 10,
-    letterSpacing: 1.7,
-    fontWeight: '700',
-    marginBottom: 6,
-  },
-  title: { fontSize: 32, fontWeight: '700', letterSpacing: -1.1 },
-  statRow: { flexDirection: 'row', gap: 12, marginBottom: 15 },
-  statCard: { flex: 1 },
-  statIcon: { fontSize: 16, marginBottom: 9 },
-  statValue: { fontSize: 27, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  statLabel: { marginTop: 4, fontSize: 11 },
-  rewardCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 11,
-    marginBottom: 15,
-  },
-  rewardGlyph: { fontSize: 21 },
-  rewardCopy: { flex: 1 },
-  rewardTitle: { fontSize: 12, fontWeight: '700' },
-  rewardSubtitle: { marginTop: 3, fontSize: 10 },
-  rewardStatus: { fontSize: 9, fontWeight: '800', letterSpacing: 0.8 },
-  chartCard: { marginBottom: 25 },
-  chartHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  cardTitle: { fontSize: 17, fontWeight: '700' },
-  cardSub: { fontSize: 11, marginTop: 3 },
-  segment: { flexDirection: 'row', padding: 3, borderRadius: 13 },
-  segmentButton: {
-    paddingVertical: 7,
-    paddingHorizontal: 11,
-    borderRadius: 10,
-  },
-  segmentText: { fontSize: 11, fontWeight: '700' },
-  chartArea: { height: 150, marginTop: 22, justifyContent: 'flex-end' },
-  goalMarker: {
-    position: 'absolute',
-    top: 16,
-    right: 0,
-    left: 0,
-    zIndex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  goalRule: { flex: 1, borderTopWidth: 1, borderStyle: 'dashed' },
-  goalText: { marginLeft: 6, fontSize: 9 },
-  chartLabels: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 6,
-  },
-  chartLabel: { fontSize: 9, minWidth: 12, textAlign: 'center' },
-  chartLegend: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    marginTop: 18,
-    paddingTop: 13,
-    gap: 15,
-  },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  legendDot: { width: 7, height: 7, borderRadius: 4 },
-  legendDash: { width: 10, borderTopWidth: 1, borderStyle: 'dashed' },
-  legendText: { fontSize: 10 },
-  average: { marginLeft: 'auto', fontSize: 10, fontWeight: '600' },
-  logHeading: {
-    marginBottom: 10,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'baseline',
-  },
   logClip: { marginBottom: 8, overflow: 'hidden', borderRadius: 17 },
   deleteUnderlay: {
     ...StyleSheet.absoluteFill,
@@ -505,3 +546,39 @@ const styles = StyleSheet.create({
   emptyCard: { paddingVertical: 4 },
   emptyText: { fontSize: 12, textAlign: 'center' },
 });
+
+function Tooltip({
+  i,
+  cursor,
+  cell,
+  width,
+  text,
+}: {
+  i: number;
+  cursor: import('react-native-reanimated').SharedValue<number>;
+  cell: number;
+  width: number;
+  text: string;
+}) {
+  const style = useAnimatedStyle(() => ({
+    opacity: cursor.value === i ? 1 : 0,
+  }));
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        style,
+        {
+          position: 'absolute',
+          top: 5,
+          left: Math.max(0, Math.min(width - 126, cell * (i + 0.5) - 63)),
+          backgroundColor: matte.slate,
+          padding: 6,
+          borderRadius: 10,
+        },
+      ]}
+    >
+      <Text style={{ color: 'white', fontSize: 12 }}>{text}</Text>
+    </Animated.View>
+  );
+}

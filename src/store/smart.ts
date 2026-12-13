@@ -16,6 +16,8 @@ export const defaults = {
   smartResetOnLog: true,
   hapticsEnabled: true,
   soundEnabled: false,
+  gyroEnabled: true,
+  liveEnabled: true,
   vessels: ['Glass', 'Bottle', 'Gym Shaker', 'Desk Bottle'].map((label, i) => ({
     label,
     ml: [250, 500, 700, 1000][i],

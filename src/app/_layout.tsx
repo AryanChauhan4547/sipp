@@ -1,12 +1,10 @@
-import { OnboardingScreen } from '../screens/OnboardingScreen';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import Animated, {
+  FadeIn,
+  useAnimatedStyle,
+  withSpring,
+} from 'react-native-reanimated';
 import { useEffect } from 'react';
-import {
-  AppState,
-  Text,
-  type AppStateStatus,
-  type ColorValue,
-} from 'react-native';
+import { AppState, type AppStateStatus } from 'react-native';
 import { Tabs } from 'expo-router';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StatusBar } from 'expo-status-bar';
@@ -18,8 +16,16 @@ import {
 import { subscribeToLiveActivityUpdates } from '../services/liveActivitySync';
 import { useHydrationStore } from '../store/hydrationStore';
 
+import { Icon, type IconName } from '../components/Matte';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
 export default function RootLayout() {
+  const { bottom } = useSafeAreaInsets();
   const ready = useHydrationStore((s) => s.onboardingCompleted);
+  useEffect(() => {
+    if (!ready)
+      useHydrationStore.getState().configure({ onboardingCompleted: true });
+  }, [ready]);
   const theme = useSippTheme();
   useEffect(() => {
     let dayRefreshTimer: ReturnType<typeof setTimeout> | undefined;
@@ -75,56 +81,80 @@ export default function RootLayout() {
       style={{ flex: 1, backgroundColor: theme.background }}
     >
       <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
-      {ready ? (
-        <Animated.View entering={FadeIn.duration(400)} style={{ flex: 1 }}>
-          <Tabs
-            screenOptions={{
-              headerShown: false,
-              tabBarActiveTintColor: theme.accent,
-              tabBarInactiveTintColor: theme.inkFaint,
-              tabBarHideOnKeyboard: true,
-              tabBarStyle: {
-                backgroundColor: theme.mode === 'dark' ? '#080A0A' : '#FFFFFF',
-                borderTopColor: theme.line,
-                borderTopWidth: 1,
-                height: 76,
-                paddingTop: 8,
-                paddingBottom: 14,
-              },
-              tabBarLabelStyle: { fontSize: 10, fontWeight: '600' },
+
+      <Animated.View entering={FadeIn.duration(400)} style={{ flex: 1 }}>
+        <Tabs
+          screenOptions={{
+            headerShown: false,
+            tabBarActiveTintColor: theme.accent,
+            tabBarInactiveTintColor: theme.inkFaint,
+            tabBarHideOnKeyboard: true,
+            tabBarShowLabel: false,
+            tabBarStyle: {
+              backgroundColor: theme.surface,
+              borderTopColor: theme.line,
+              borderTopWidth: 1,
+              height: Math.max(64, 48 + bottom),
+              paddingTop: 5,
+              paddingBottom: Math.max(12, bottom),
+            },
+            tabBarLabelStyle: { fontSize: 10, fontWeight: '600' },
+          }}
+        >
+          <Tabs.Screen
+            name="index"
+            options={{
+              title: 'Today',
+              tabBarIcon: ({ color, focused }) => (
+                <TabGlyph name="drop" focused={focused} color={String(color)} />
+              ),
             }}
-          >
-            <Tabs.Screen
-              name="index"
-              options={{
-                title: 'Today',
-                tabBarIcon: ({ color }) => <TabGlyph glyph="◉" color={color} />,
-              }}
-            />
-            <Tabs.Screen
-              name="analytics"
-              options={{
-                title: 'Insights',
-                tabBarIcon: ({ color }) => <TabGlyph glyph="▥" color={color} />,
-              }}
-            />
-            <Tabs.Screen
-              name="settings"
-              options={{
-                title: 'Settings',
-                tabBarIcon: ({ color }) => <TabGlyph glyph="⌘" color={color} />,
-              }}
-            />
-            <Tabs.Screen name="widget-log" options={{ href: null }} />
-          </Tabs>
-        </Animated.View>
-      ) : (
-        <OnboardingScreen />
-      )}
+          />
+          <Tabs.Screen
+            name="analytics"
+            options={{
+              title: 'Insights',
+              tabBarIcon: ({ color, focused }) => (
+                <TabGlyph
+                  name="clock"
+                  focused={focused}
+                  color={String(color)}
+                />
+              ),
+            }}
+          />
+          <Tabs.Screen
+            name="settings"
+            options={{
+              title: 'Settings',
+              tabBarIcon: ({ color, focused }) => (
+                <TabGlyph name="gear" focused={focused} color={String(color)} />
+              ),
+            }}
+          />
+          <Tabs.Screen name="widget-log" options={{ href: null }} />
+        </Tabs>
+      </Animated.View>
     </GestureHandlerRootView>
   );
 }
-
-function TabGlyph({ glyph, color }: { glyph: string; color: ColorValue }) {
-  return <Text style={{ color, fontSize: 18, lineHeight: 22 }}>{glyph}</Text>;
+function TabGlyph({
+  name,
+  focused,
+  color,
+}: {
+  name: IconName;
+  focused: boolean;
+  color: string;
+}) {
+  const style = useAnimatedStyle(() => ({
+    transform: [
+      { scale: withSpring(focused ? 1.12 : 1, { damping: 9, stiffness: 240 }) },
+    ],
+  }));
+  return (
+    <Animated.View style={style}>
+      <Icon name={name} size={23} color={color} />
+    </Animated.View>
+  );
 }

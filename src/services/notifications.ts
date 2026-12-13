@@ -30,10 +30,11 @@ const widget =
         sync(day: string, ml: number, goal: number): void;
       }>('SippWidget')
     : null;
+export const hasWidgetBridge = () => Boolean(widget);
 function syncWidget() {
   const state = useHydrationStore.getState();
   widget?.sync(
-    state.onboardingCompleted ? state.dayKey : '',
+    state.onboardingCompleted && state.liveEnabled ? state.dayKey : '',
     state.getTodayIntake(),
     state.dailyGoalMl,
   );
@@ -159,7 +160,7 @@ async function updateProgressNotification(
   goalMl: number,
 ): Promise<void> {
   if (Platform.OS !== 'android') return;
-  if (intakeMl <= 0) {
+  if (!useHydrationStore.getState().liveEnabled || intakeMl <= 0) {
     await notifee.cancelNotification(PROGRESS_NOTIFICATION_ID);
     return;
   }
@@ -295,6 +296,8 @@ export function subscribeToHydrationNotificationUpdates(): () => void {
   void refreshHydrationNotifications().catch(() => {});
   return useHydrationStore.subscribe((s, prev) => {
     if (
+      s.liveEnabled === prev.liveEnabled &&
+      s.onboardingCompleted === prev.onboardingCompleted &&
       s.reminders === prev.reminders &&
       s.dailyGoalMl === prev.dailyGoalMl &&
       s.dayKey === prev.dayKey

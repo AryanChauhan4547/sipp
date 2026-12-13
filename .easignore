@@ -42,3 +42,6 @@ yarn-error.*
 
 # unrelated workspace scratch; keep it out of the cloud build archive
 /work/
+
+/public/canvaskit.wasm
+/outputs/

@@ -26,16 +26,14 @@ const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 it('imports one intent, updates boosted widget goal and ends at target', async () => {
   await store.getState().resetAllData();
   store.getState().configure({ onboardingCompleted: true });
-  jest
-    .mocked(bridge.getPendingLogs)
-    .mockReturnValueOnce([
-      {
-        id: 'sip',
-        drinkType: 'Water',
-        amountMl: 250,
-        loggedAt: new Date().toISOString(),
-      },
-    ]);
+  jest.mocked(bridge.getPendingLogs).mockReturnValueOnce([
+    {
+      id: 'sip',
+      drinkType: 'Water',
+      amountMl: 250,
+      loggedAt: new Date().toISOString(),
+    },
+  ]);
   const stop = subscribeToLiveActivityUpdates();
   try {
     await flush();
@@ -54,6 +52,36 @@ it('imports one intent, updates boosted widget goal and ends at target', async (
     await flush();
     expect(bridge.end).toHaveBeenCalledTimes(1);
     expect(store.getState().logs).toHaveLength(2);
+  } finally {
+    stop();
+  }
+});
+it('acknowledges a replay once and reconciles the exact drink volumes', async () => {
+  await store.getState().resetAllData();
+  store.getState().configure({ onboardingCompleted: true });
+  const entry = {
+    id: 'duplicate',
+    drinkType: 'Water' as const,
+    amountMl: 250,
+    loggedAt: new Date().toISOString(),
+  };
+  jest
+    .mocked(bridge.getPendingLogs)
+    .mockReturnValueOnce([entry, entry])
+    .mockReturnValueOnce([entry]);
+  const stop = subscribeToLiveActivityUpdates();
+  try {
+    await flush();
+    expect(store.getState().logs).toHaveLength(1);
+    expect(bridge.acknowledgePendingLogs).toHaveBeenLastCalledWith([
+      'duplicate',
+    ]);
+    expect(bridge.prepare).toHaveBeenLastCalledWith(
+      expect.objectContaining({ Water: 250, current: 250, Milk: 0 }),
+    );
+    store.getState().configure({ liveEnabled: false });
+    await flush();
+    expect(bridge.end).toHaveBeenCalled();
   } finally {
     stop();
   }

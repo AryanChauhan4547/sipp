@@ -3,114 +3,114 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-private extension AquaFlowHydrationAttributes.ContentState {
-  var progress: Double {
-    min(max(Double(currentMl) / Double(max(goalMl, 1)), 0), 1)
-  }
-
-  var percentage: Int {
-    Int(progress * 100)
+private extension Color {
+  static let ocean = Color(red: 74/255, green: 139/255, blue: 174/255)
+  static let slate = Color(red: 39/255, green: 58/255, blue: 70/255)
+  init(drinkHex: String) {
+    let n = Int(drinkHex, radix: 16) ?? 0x4A8BAE
+    self.init(red: Double(n >> 16)/255, green: Double((n >> 8) & 255)/255, blue: Double(n & 255)/255)
   }
 }
 
 @main
-struct AquaFlowWidgetBundle: WidgetBundle {
+struct SippWidgetBundle: WidgetBundle {
   var body: some Widget {
-    AquaFlowLiveActivity()
+    SippActivityWidget()
     AquaFlowHomeWidget()
   }
 }
 
-struct AquaFlowLiveActivity: Widget {
+private struct SippActivityWidget: Widget {
   var body: some WidgetConfiguration {
-    ActivityConfiguration(for: AquaFlowHydrationAttributes.self) { context in
-      LiveActivityLockScreenView(state: context.state)
-        .activityBackgroundTint(Color(red: 0.035, green: 0.07, blue: 0.065))
-        .activitySystemActionForegroundColor(.white)
+    ActivityConfiguration(for: SippActivityAttributes.self) { context in
+      Banner(state: context.state)
+        .activityBackgroundTint(Color(uiColor: .systemBackground).opacity(0.88))
         .widgetURL(URL(string: "sipp:///"))
     } dynamicIsland: { context in
-      DynamicIsland {
+      let state = context.state
+      return DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
-          HydrationRing(progress: context.state.progress, size: 38)
-        }
-        DynamicIslandExpandedRegion(.trailing) {
-          Text("\(context.state.percentage)%")
-            .font(.system(size: 17, weight: .bold, design: .rounded))
-            .foregroundStyle(.white)
-        }
-        DynamicIslandExpandedRegion(.center) {
-          Text(HydrationSharedStore.pace(context.state.currentMl, context.state.goalMl))
-            .font(.system(size: 13, weight: .semibold, design: .rounded))
-            .foregroundStyle(.white.opacity(0.9))
-        }
-        DynamicIslandExpandedRegion(.bottom) {
-          VStack(spacing: 10) {
-            HydrationProgress(state: context.state)
-            HStack {
-              reminderLabel(context.state.nextReminderAt)
-              Spacer(minLength: 8)
-              QuickLogButton()
-            }
+          HStack {
+            Drop(mood: state.mood)
+            VStack(alignment: .leading) {
+              Text("\(state.rawMl) ml").font(.headline)
+              Text("of \(state.goalMl) ml").font(.caption)
+            }.monospacedDigit().lineLimit(1).minimumScaleFactor(0.68)
           }
-          .padding(.top, 6)
+        }
+        DynamicIslandExpandedRegion(.trailing) { QuickLogButton() }
+        DynamicIslandExpandedRegion(.bottom) {
+          VStack(alignment: .leading, spacing: 6) {
+            DrinkBar(state: state)
+            Text(state.paceStatus).font(.caption)
+          }
         }
       } compactLeading: {
-        Image(systemName: "drop.fill")
-          .foregroundStyle(Color(red: 0.35, green: 0.85, blue: 0.78))
+        Image(systemName: "drop.fill").foregroundStyle(Color.ocean)
       } compactTrailing: {
-        Text("\(context.state.percentage)%")
-          .font(.system(size: 12, weight: .bold, design: .rounded))
-          .foregroundStyle(.white)
+        Text("\(state.percent)%").font(.caption.bold()).monospacedDigit().fixedSize()
       } minimal: {
-        HydrationRing(progress: context.state.progress, size: 20)
-      }
-      .keylineTint(Color(red: 0.28, green: 0.82, blue: 0.74))
+        HydrationRing(progress: Double(state.percent)/100, size: 21)
+          .overlay { Image(systemName: "drop.fill").font(.system(size: 10)).foregroundStyle(Color.ocean) }
+      }.keylineTint(Color.ocean)
     }
   }
 }
 
-private struct LiveActivityLockScreenView: View {
-  let state: AquaFlowHydrationAttributes.ContentState
-
+private struct Drop: View {
+  let mood: String
   var body: some View {
-    VStack(alignment: .leading, spacing: 14) {
-      HStack(spacing: 9) {
-        Image(systemName: "drop.fill")
-          .foregroundStyle(Color(red: 0.35, green: 0.85, blue: 0.78))
-        Text("Sipp")
-          .font(.system(size: 16, weight: .semibold, design: .rounded))
-          .foregroundStyle(.white)
-        Spacer()
-        Text("\(state.percentage)%")
-          .font(.system(size: 15, weight: .bold, design: .rounded))
-          .foregroundStyle(Color(red: 0.35, green: 0.85, blue: 0.78))
-      }
-      HydrationProgress(state: state)
-      HStack(alignment: .center) {
-        VStack(alignment: .leading, spacing: 3) {
-          Text(HydrationSharedStore.pace(state.currentMl, state.goalMl))
-            .font(.system(size: 15, weight: .bold, design: .rounded))
-            .foregroundStyle(.white)
-          reminderLabel(state.nextReminderAt)
+    Image(systemName: "drop.fill")
+      .font(.system(size: 34))
+      .foregroundStyle(Color.ocean)
+      .symbolVariant(mood == "goal" ? .circle : .none)
+      .opacity(mood == "thirsty" ? 0.76 : 1)
+  }
+}
+
+private struct DrinkBar: View {
+  let state: SippActivityAttributes.ContentState
+  var body: some View {
+    GeometryReader { proxy in
+      let parts = state.drinkSegments
+      let room = max(0, proxy.size.width - CGFloat(max(0, parts.count - 1)) * 2)
+      HStack(spacing: 2) {
+        ForEach(parts, id: \.colorHex) { part in
+          Color(drinkHex: part.colorHex).frame(width: room * CGFloat(part.ratio))
         }
-        Spacer(minLength: 8)
-        QuickLogButton()
-      }
-    }
-    .padding(16)
+      }.clipShape(Capsule())
+    }.frame(height: 8)
   }
 }
 
-private struct HydrationProgress: View {
-  let state: AquaFlowHydrationAttributes.ContentState
-
+private struct Banner: View {
+  let state: SippActivityAttributes.ContentState
   var body: some View {
-    VStack(alignment: .leading, spacing: 6) {
-      ProgressView(value: state.progress)
-        .tint(Color(red: 0.35, green: 0.85, blue: 0.78))
-      Text("\(state.currentMl) / \(state.goalMl) ml")
-        .font(.system(size: 12, weight: .medium, design: .rounded))
-        .foregroundStyle(.white.opacity(0.8))
+    HStack(spacing: 10) {
+      Drop(mood: state.mood)
+      VStack(alignment: .leading, spacing: 4) {
+        Text("\(state.rawMl) ml").font(.headline).monospacedDigit()
+        Text("of \(state.goalMl) ml · \(state.paceStatus)").font(.subheadline).monospacedDigit()
+          .foregroundStyle(.secondary).lineLimit(2).minimumScaleFactor(0.78)
+        DrinkBar(state: state)
+      }
+      QuickLogButton().fixedSize()
+    }.padding(14)
+  }
+}
+
+private struct QuickLogButton: View {
+  private var label: some View {
+    Label("250 ml", systemImage: "plus").labelStyle(.titleAndIcon)
+      .font(.subheadline.weight(.semibold)).monospacedDigit()
+      .foregroundStyle(.white).padding(.horizontal, 12).padding(.vertical, 9)
+      .background(Color.slate, in: Capsule())
+  }
+  var body: some View {
+    if #available(iOSApplicationExtension 17.0, *) {
+      Button(intent: LogWaterIntent()) { label }.buttonStyle(.plain)
+    } else {
+      Link(destination: URL(string: "sipp:///widget-log?ml=250&source=live-activity")!) { label }
     }
   }
 }
@@ -125,7 +125,7 @@ private struct HydrationRing: View {
       Circle()
         .trim(from: 0, to: progress)
         .stroke(
-          Color(red: 0.35, green: 0.85, blue: 0.78),
+          Color.ocean,
           style: StrokeStyle(lineWidth: max(2, size * 0.1), lineCap: .round)
         )
         .rotationEffect(.degrees(-90))
@@ -137,51 +137,9 @@ private struct HydrationRing: View {
   }
 }
 
-private struct QuickLogButton: View {
-  var body: some View {
-    if #available(iOSApplicationExtension 17.0, *) {
-      Button(intent: LogWater250Intent()) {
-        Label("250 ml", systemImage: "plus")
-          .font(.system(size: 12, weight: .bold, design: .rounded))
-          .labelStyle(.titleAndIcon)
-          .foregroundStyle(Color(red: 0.035, green: 0.07, blue: 0.065))
-          .padding(.horizontal, 11)
-          .padding(.vertical, 8)
-          .background(Color(red: 0.35, green: 0.85, blue: 0.78), in: Capsule())
-      }
-      .buttonStyle(.plain)
-    } else {
-      Link(destination: URL(string: "sipp:///widget-log?ml=250&source=live-activity")!) {
-        Label("250 ml", systemImage: "plus")
-          .font(.system(size: 12, weight: .bold, design: .rounded))
-          .labelStyle(.titleAndIcon)
-          .foregroundStyle(Color(red: 0.035, green: 0.07, blue: 0.065))
-          .padding(.horizontal, 11)
-          .padding(.vertical, 8)
-          .background(Color(red: 0.35, green: 0.85, blue: 0.78), in: Capsule())
-      }
-    }
-  }
-}
-
-@ViewBuilder
-private func reminderLabel(_ date: Date?) -> some View {
-  if let date, date > Date() {
-    HStack(spacing: 4) {
-      Image(systemName: "bell")
-      Text(timerInterval: Date()...date, countsDown: true).monospacedDigit().frame(width: 74)
-    }
-    .font(.system(size: 11, weight: .medium, design: .rounded))
-    .foregroundStyle(.white.opacity(0.68))
-  } else {
-    Text("Reminders paused")
-      .font(.system(size: 11, weight: .medium, design: .rounded))
-      .foregroundStyle(.white.opacity(0.68))
-  }
-}
-
 private struct HydrationWidgetEntry: TimelineEntry {
   let date: Date
+  var enabled = true
   let currentMl: Int
   let goalMl: Int
 }
@@ -205,6 +163,7 @@ private struct HydrationWidgetProvider: TimelineProvider {
     let isToday = defaults?.string(forKey: hydrationDayKey) == HydrationSharedStore.localDayKey()
     return HydrationWidgetEntry(
       date: Date(),
+      enabled: defaults?.bool(forKey: "live") == true,
       currentMl: isToday ? max(0, defaults?.integer(forKey: hydrationIntakeKey) ?? 0) : 0,
       goalMl: defaults.map { HydrationSharedStore.goal($0, today: isToday) } ?? 3000
     )
@@ -226,7 +185,7 @@ private struct HydrationHomeWidgetView: View {
     VStack(spacing: 7) {
       HStack(spacing: 10) {
         HydrationRing(progress: progress, size: family == .systemSmall ? 38 : 62)
-          .overlay { Image(systemName: "drop.fill").foregroundStyle(.cyan) }
+          .overlay { Image(systemName: "drop.fill").foregroundStyle(Color.ocean) }
         VStack(alignment: .leading, spacing: 2) {
           Text("Sipp").font(.caption.bold())
           Text("\(entry.currentMl) ml").font(.headline.monospacedDigit())
@@ -237,12 +196,17 @@ private struct HydrationHomeWidgetView: View {
           Text("\(Int(progress * 100))%").font(.title.bold())
         }
       }
-      QuickLogButton()
+      if entry.enabled { QuickLogButton() }
     }.widgetURL(URL(string: "sipp:///"))
   }
 
   var body: some View {
-    if #available(iOSApplicationExtension 17.0, *) {
+    if family == .accessoryCircular {
+      let percent = progress >= 1 ? 100 : min(99, Int((progress * 100).rounded()))
+      Gauge(value: progress) { Text("Sipp") } currentValueLabel: {
+        Text("\(percent)%").font(.caption.bold()).monospacedDigit().minimumScaleFactor(0.6)
+      }.gaugeStyle(.accessoryCircularCapacity)
+    } else if #available(iOSApplicationExtension 17.0, *) {
       content.containerBackground(for: .widget) { background }
     } else {
       content.padding(10).frame(maxWidth: .infinity, maxHeight: .infinity).background(background)
@@ -259,6 +223,6 @@ struct AquaFlowHomeWidget: Widget {
     }
     .configurationDisplayName("Sipp Hydration")
     .description("See today's hydration progress at a glance.")
-    .supportedFamilies([.systemSmall, .systemMedium])
+    .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular])
   }
 }

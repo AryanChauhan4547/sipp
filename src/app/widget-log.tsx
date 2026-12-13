@@ -5,7 +5,10 @@ import { useHydrationStore } from '../store/hydrationStore';
 import { useSippTheme } from '../theme/colors';
 
 export default function WidgetLogRoute() {
-  const { ml, source } = useLocalSearchParams<{ ml?: string; source?: string }>();
+  const { ml, source } = useLocalSearchParams<{
+    ml?: string;
+    source?: string;
+  }>();
   const router = useRouter();
   const theme = useSippTheme();
   const consumed = useRef(false);
@@ -15,7 +18,11 @@ export default function WidgetLogRoute() {
     consumed.current = true;
 
     const amountMl = Number(ml);
-    if ((source === 'android-widget' || source === 'live-activity') && amountMl === 250) {
+    if (
+      useHydrationStore.getState().liveEnabled &&
+      (source === 'android-widget' || source === 'live-activity') &&
+      amountMl === 250
+    ) {
       useHydrationStore.getState().addDrink('Water', amountMl);
     }
     router.replace('/');
@@ -24,7 +31,9 @@ export default function WidgetLogRoute() {
   return (
     <View style={[styles.page, { backgroundColor: theme.background }]}>
       <ActivityIndicator color={theme.accent} />
-      <Text style={[styles.label, { color: theme.inkMuted }]}>Logging water…</Text>
+      <Text style={[styles.label, { color: theme.inkMuted }]}>
+        Logging water…
+      </Text>
     </View>
   );
 }

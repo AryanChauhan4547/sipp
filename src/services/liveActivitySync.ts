@@ -1,3 +1,4 @@
+import { getDailyDrinkBreakdown } from '../store/summary';
 import { AppState, Platform, type AppStateStatus } from 'react-native';
 import {
   liveActivityBridge,
@@ -25,6 +26,7 @@ export function subscribeToLiveActivityUpdates(): () => void {
   const unsubscribeStore = useHydrationStore.subscribe(
     (state, previousState) => {
       if (
+        state.liveEnabled !== previousState.liveEnabled ||
         state.logs !== previousState.logs ||
         state.dayKey !== previousState.dayKey ||
         state.dailyGoalMl !== previousState.dailyGoalMl ||
@@ -63,6 +65,13 @@ async function synchronizeActivity(manual: boolean): Promise<void> {
     Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
   const nextReminderEpochMs = await liveActivityBridge.prepare({
     current: currentMl,
+    live: Number(state.liveEnabled),
+    ...Object.fromEntries(
+      getDailyDrinkBreakdown(state.logs, state.dayKey).mix.map((m) => [
+        m.type,
+        m.ml,
+      ]),
+    ),
     goal: state.dailyGoalMl,
     baseGoal: state.baseGoal,
     interval: r.intervalMinutes,
@@ -85,7 +94,7 @@ async function synchronizeActivity(manual: boolean): Promise<void> {
   };
 
   const updated = await liveActivityBridge.update(snapshot);
-  if (currentMl <= 0 || currentMl >= state.dailyGoalMl) {
+  if (!state.liveEnabled || currentMl <= 0 || currentMl >= state.dailyGoalMl) {
     await liveActivityBridge.end();
     return;
   }
@@ -94,7 +103,11 @@ async function synchronizeActivity(manual: boolean): Promise<void> {
 }
 
 function importPendingHydrationLogs(): boolean {
-  const pendingLogs = liveActivityBridge.getPendingLogs();
+  const pendingLogs = [
+    ...new Map(
+      liveActivityBridge.getPendingLogs().map((entry) => [entry.id, entry]),
+    ).values(),
+  ];
   if (pendingLogs.length === 0) return false;
 
   const store = useHydrationStore.getState();

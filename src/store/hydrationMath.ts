@@ -1,11 +1,7 @@
-export const DRINK_TYPES = {
-  Water: 1,
-  Milk: 1.1,
-  Electrolytes: 1.2,
-  Tea: 0.9,
-  Coffee: 0.8,
-} as const;
-
+import { DRINK_CATALOG, drinks } from '../theme/tokens';
+export const DRINK_TYPES = Object.fromEntries(
+  drinks.map((d) => [d, DRINK_CATALOG[d].factor]),
+) as Record<keyof typeof DRINK_CATALOG, number>;
 export const STREAK_REWARD_INTERVAL_DAYS = 30;
 
 export type DrinkType = keyof typeof DRINK_TYPES;

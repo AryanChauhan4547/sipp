@@ -101,7 +101,7 @@ jobs:
           adb shell uiautomator dump /sdcard/sipp.xml
           adb shell cat /sdcard/sipp.xml > "$RUNNER_TEMP/ui.xml"
           head -c 800 "$RUNNER_TEMP/ui.xml"
-          grep -q 'Find your rhythm' "$RUNNER_TEMP/ui.xml"
+          grep -q 'TODAY' "$RUNNER_TEMP/ui.xml"
           adb emu kill
 
       - name: Save APK as a workflow artifact

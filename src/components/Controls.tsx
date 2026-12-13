@@ -1,12 +1,6 @@
-import { useState } from 'react';
-import {
-  Text,
-  Pressable,
-  View,
-  ScrollView,
-  TextInput,
-  Modal,
-} from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Text } from './Matte';
+import { Pressable, View, ScrollView, TextInput, Modal } from 'react-native';
 import { useSippTheme } from '../theme/colors';
 import { useHydrationStore as useStore } from '../store/hydrationStore';
 export function Chip({
@@ -46,7 +40,13 @@ export function Chip({
     </Pressable>
   );
 }
-export function Vessels({ add }: { add?: (ml: number) => void }) {
+export function Vessels({
+  add,
+  trigger,
+}: {
+  add?: (ml: number) => void;
+  trigger?: (open: () => void) => ReactNode;
+}) {
   const t = useSippTheme(),
     { vessels, configure } = useStore();
   const [open, set] = useState(false),
@@ -80,6 +80,8 @@ export function Vessels({ add }: { add?: (ml: number) => void }) {
           ))}
           <Chip label="+ Add / Edit" action={() => edit(-1)} />
         </ScrollView>
+      ) : trigger ? (
+        trigger(() => edit(-1))
       ) : (
         <Chip label="Manage my vessels" action={() => edit(-1)} />
       )}

@@ -6,7 +6,7 @@ import { useHydrationStore } from '../store/hydrationStore';
 import { caffeine } from '../store/smart';
 export async function send(card?: React.ElementRef<typeof View>) {
   const csv = [
-    'Logged UTC,Drink,Volume ml,Net ml,Caffeine mg',
+    'loggedAt,drinkType,rawMl,effectiveMl,caffeineMg',
     ...useHydrationStore
       .getState()
       .logs.map((l) =>

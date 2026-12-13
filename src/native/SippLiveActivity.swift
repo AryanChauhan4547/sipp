@@ -1,33 +1,53 @@
 import ActivityKit
 import Foundation
 import WidgetKit
+import UserNotifications
 
 #if canImport(ExpoModulesCore)
 import ExpoModulesCore
 #endif
 
-struct AquaFlowHydrationAttributes: ActivityAttributes {
-  struct ContentState: Codable, Hashable {
-    var currentMl: Int
-    var goalMl: Int
-    var nextReminderAt: Date?
-    var updatedAt: Date
-  }
-
-  var dayKey: String
+struct DrinkSegment: Codable, Hashable {
+  let colorHex: String
+  let ratio: Double
 }
 
-private struct SippPendingHydrationLog: Codable {
-  let id: String
-  let drinkType: String
-  let amountMl: Int
-  let loggedAt: String
+struct SippActivityAttributes: ActivityAttributes {
+  struct ContentState: Codable, Hashable {
+    let rawMl: Int
+    let effectiveMl: Int
+    let goalMl: Int
+    let percent: Int
+    let paceStatus: String
+    let mood: String
+    let drinkSegments: [DrinkSegment]
+    var nextReminderAt: Date?
+    let updatedAt: Date
+    var currentMl: Int { effectiveMl }
+
+    init(currentMl: Int, goalMl: Int, volumes: [Int], nextReminderAt: Date?) {
+      self.goalMl = max(1, goalMl)
+      self.effectiveMl = max(0, currentMl)
+      let total = volumes.reduce(0, +)
+      rawMl = total
+      let fraction = Double(effectiveMl) / Double(self.goalMl)
+      percent = fraction >= 1 ? 100 : min(99, Int((100 * Double(total) / Double(self.goalMl)).rounded()))
+      paceStatus = HydrationSharedStore.pace(effectiveMl, self.goalMl)
+      mood = fraction >= 1 ? "goal" : (fraction >= 0.25 ? "happy" : "thirsty")
+      let colors = ["4A8BAE", "DFCEB9", "74A892", "BA7B57", "D6A566"]
+      drinkSegments = zip(colors, volumes).compactMap { color, ml in
+        guard ml > 0 else { return nil }
+        return DrinkSegment(colorHex: color, ratio: Double(ml) / Double(max(total, 1)))
+      }
+      self.nextReminderAt = nextReminderAt
+      updatedAt = Date()
+    }
+  }
+  var dayKey: String
 }
 
 #if canImport(ExpoModulesCore)
 public final class SippLiveActivity: Module {
-  private let appGroupIdentifier = "group.com.sipp.hydration"
-  private let pendingLogsKey = "pendingHydrationLogs"
   private let currentIntakeKey = "dailyIntakeMl"
   private let dailyGoalKey = "dailyGoalMl"
   private let nextReminderKey = "nextReminderEpochMs"
@@ -42,10 +62,17 @@ public final class SippLiveActivity: Module {
         prefs.integer(forKey: $0) == options[$0]
       } && prefs.string(forKey: self.snapshotDayKey) == Self.localDayKey(Date())
       prefs.set(preserve, forKey: "preserve")
-      for (key, value) in options { prefs.set(value, forKey: key) }
+      try HydrationSharedStore.locked { store in
+        for (key, value) in options { store.set(value, forKey: key) }
+      }
       let next = await HydrationSharedStore.schedule(prefs, current: options["current"] ?? 0,
         goal: options["goal"] ?? 3000, manual: options["manual"] == 1)
       return next.map { $0.timeIntervalSince1970 * 1000 }
+    }
+
+    AsyncFunction("timeSensitive") { () async -> Bool in
+      let settings = await UNUserNotificationCenter.current().notificationSettings()
+      return settings.timeSensitiveSetting == .enabled
     }
 
     AsyncFunction("isAvailable") { () -> Bool in
@@ -57,28 +84,26 @@ public final class SippLiveActivity: Module {
 
     AsyncFunction("start") { (currentMl: Int, goalMl: Int, nextReminderEpochMs: Double?) async throws -> String? in
       guard #available(iOS 16.1, *) else { return nil }
-      let state = self.makeState(currentMl: currentMl, goalMl: goalMl, nextReminderEpochMs: nextReminderEpochMs)
-      self.writeSnapshot(currentMl: currentMl, goalMl: goalMl, nextReminderEpochMs: nextReminderEpochMs)
+      guard let state = try self.commit(currentMl, goalMl, nextReminderEpochMs) else { return nil }
 
       guard ActivityAuthorizationInfo().areActivitiesEnabled else { return nil }
-      if let activity = Activity<AquaFlowHydrationAttributes>.activities.first {
+      if let activity = Activity<SippActivityAttributes>.activities.first {
         await activity.update(using: state)
-        for duplicate in Activity<AquaFlowHydrationAttributes>.activities.dropFirst() {
+        for duplicate in Activity<SippActivityAttributes>.activities.dropFirst() {
           await duplicate.end(using: state, dismissalPolicy: .immediate)
         }
         return activity.id
       }
 
-      let attributes = AquaFlowHydrationAttributes(dayKey: Self.localDayKey(Date()))
+      let attributes = SippActivityAttributes(dayKey: Self.localDayKey(Date()))
       let activity = try Activity.request(attributes: attributes, contentState: state, pushType: nil)
       return activity.id
     }
 
-    AsyncFunction("update") { (currentMl: Int, goalMl: Int, nextReminderEpochMs: Double?) async -> Bool in
+    AsyncFunction("update") { (currentMl: Int, goalMl: Int, nextReminderEpochMs: Double?) async throws -> Bool in
       guard #available(iOS 16.1, *) else { return false }
-      let state = self.makeState(currentMl: currentMl, goalMl: goalMl, nextReminderEpochMs: nextReminderEpochMs)
-      self.writeSnapshot(currentMl: currentMl, goalMl: goalMl, nextReminderEpochMs: nextReminderEpochMs)
-      let activities = Activity<AquaFlowHydrationAttributes>.activities
+      guard let state = try self.commit(currentMl, goalMl, nextReminderEpochMs) else { return false }
+      let activities = Activity<SippActivityAttributes>.activities
       guard !activities.isEmpty else { return false }
       var updated = false
       for activity in activities {
@@ -94,76 +119,55 @@ public final class SippLiveActivity: Module {
 
     AsyncFunction("end") { () async in
       guard #available(iOS 16.1, *) else { return }
-      for activity in Activity<AquaFlowHydrationAttributes>.activities {
+      for activity in Activity<SippActivityAttributes>.activities {
         await activity.end(using: nil, dismissalPolicy: .immediate)
       }
     }
 
-    Function("clearSharedData") {
-      if let defaults = self.sharedDefaults() {
-        for key in [self.pendingLogsKey, self.currentIntakeKey, self.dailyGoalKey, self.nextReminderKey, self.snapshotDayKey, "baseGoal", "interval", "wake", "sleep", "pause", "enabled", "quiet", "smart", "current", "goal", "manual", "preserve"] {
-          defaults.removeObject(forKey: key)
-        }
-        WidgetCenter.shared.reloadAllTimelines()
+    Function("clearSharedData") { () throws -> Void in
+      try HydrationSharedStore.locked { defaults in
+        defaults.removePersistentDomain(forName: hydrationAppGroup)
+      }
+      WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    Function("getPendingHydrationLogs") { () throws -> String in
+      try HydrationSharedStore.locked { defaults in
+        let logs = try HydrationSharedStore.pending(defaults)
+        return String(decoding: try JSONEncoder().encode(logs), as: UTF8.self)
       }
     }
 
-    Function("getPendingHydrationLogs") { () -> String in
-      guard let defaults = self.sharedDefaults(),
-            let data = defaults.data(forKey: self.pendingLogsKey) else {
-        return "[]"
-      }
-      return String(data: data, encoding: .utf8) ?? "[]"
-    }
-
-    Function("acknowledgePendingHydrationLogs") { (ids: [String]) in
-      guard let defaults = self.sharedDefaults(),
-            let data = defaults.data(forKey: self.pendingLogsKey),
-            let pending = try? JSONDecoder().decode([SippPendingHydrationLog].self, from: data) else {
-        return
-      }
-      let acknowledged = Set(ids)
-      let remaining = pending.filter { !acknowledged.contains($0.id) }
-      if let encoded = try? JSONEncoder().encode(remaining) {
-        defaults.set(encoded, forKey: self.pendingLogsKey)
+    Function("acknowledgePendingHydrationLogs") { (ids: [String]) throws -> Void in
+      try HydrationSharedStore.locked { defaults in
+        let acknowledged = Set(ids)
+        let remaining = try HydrationSharedStore.pending(defaults).filter { !acknowledged.contains($0.id) }
+        defaults.set(try JSONEncoder().encode(remaining), forKey: pendingHydrationLogsKey)
+        defaults.removeObject(forKey: "pendingHydrationLogs")
       }
     }
   }
 
-  @available(iOS 16.1, *)
-  private func makeState(currentMl: Int, goalMl: Int, nextReminderEpochMs: Double?) -> AquaFlowHydrationAttributes.ContentState {
-    AquaFlowHydrationAttributes.ContentState(
-      currentMl: max(0, currentMl),
-      goalMl: max(1, goalMl),
-      nextReminderAt: nextReminderEpochMs.map { Date(timeIntervalSince1970: $0 / 1000) },
-      updatedAt: Date()
-    )
-  }
-
-  private func writeSnapshot(currentMl: Int, goalMl: Int, nextReminderEpochMs: Double?) {
-    guard let defaults = sharedDefaults() else { return }
-    defaults.set(max(0, currentMl), forKey: currentIntakeKey)
-    defaults.set(max(1, goalMl), forKey: dailyGoalKey)
-    if let nextReminderEpochMs {
-      defaults.set(nextReminderEpochMs, forKey: nextReminderKey)
-    } else {
-      defaults.removeObject(forKey: nextReminderKey)
+  private func commit(_ current: Int, _ goal: Int, _ next: Double?) throws -> SippActivityAttributes.ContentState? {
+    let result: SippActivityAttributes.ContentState? = try HydrationSharedStore.locked { defaults in
+      // A tap during reminder scheduling must win over an older JS snapshot.
+      guard try HydrationSharedStore.pending(defaults).isEmpty else { return nil }
+      let enabled = defaults.integer(forKey: "live") == 1
+      let volumes = HydrationSharedStore.drinks.map { defaults.integer(forKey: $0) }
+      defaults.set(enabled ? volumes : [], forKey: "drinkVolumes")
+      defaults.set(enabled ? current : 0, forKey: currentIntakeKey)
+      defaults.set(goal, forKey: dailyGoalKey)
+      defaults.set(next, forKey: nextReminderKey)
+      defaults.set(Self.localDayKey(Date()), forKey: snapshotDayKey)
+      return SippActivityAttributes.ContentState(currentMl: current, goalMl: goal, volumes: volumes,
+        nextReminderAt: next.map { Date(timeIntervalSince1970: $0 / 1000) })
     }
-    defaults.set(Self.localDayKey(Date()), forKey: snapshotDayKey)
     WidgetCenter.shared.reloadAllTimelines()
-  }
-
-  private func sharedDefaults() -> UserDefaults? {
-    UserDefaults(suiteName: appGroupIdentifier)
+    return result
   }
 
   private static func localDayKey(_ date: Date) -> String {
-    let formatter = DateFormatter()
-    formatter.calendar = Calendar(identifier: .gregorian)
-    formatter.locale = Locale(identifier: "en_US_POSIX")
-    formatter.timeZone = .current
-    formatter.dateFormat = "yyyy-MM-dd"
-    return formatter.string(from: date)
+    HydrationSharedStore.localDayKey(date)
   }
 }
 #endif

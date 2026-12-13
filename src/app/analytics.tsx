@@ -1,1 +1,1 @@
-export { AnalyticsScreen as default } from '../screens/AnalyticsScreen';
+export { AnalyticsScreen as default } from '../screens/AnalyticsRoute';

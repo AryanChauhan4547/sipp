@@ -17,6 +17,7 @@ export interface PendingHydrationLog {
 interface SippLiveActivityNativeModule {
   prepare(options: Record<string, number>): Promise<number | null>;
   isAvailable(): Promise<boolean>;
+  timeSensitive(): Promise<boolean>;
   start(
     currentMl: number,
     goalMl: number,
@@ -41,6 +42,8 @@ const nativeModule =
     : null;
 
 export const liveActivityBridge = {
+  timeSensitive: async () =>
+    nativeModule ? nativeModule.timeSensitive().catch(() => null) : null,
   prepare: async (options: Record<string, number>) =>
     nativeModule ? nativeModule.prepare(options) : null,
   isAvailable: async (): Promise<boolean> => {
@@ -84,7 +87,13 @@ export const liveActivityBridge = {
       return [];
     }
     if (!Array.isArray(decoded)) return [];
-    return decoded.filter(isPendingHydrationLog);
+    return decoded
+      .map((item) =>
+        item && typeof item === 'object' && 'timestamp' in item
+          ? { ...item, loggedAt: item.timestamp }
+          : item,
+      )
+      .filter(isPendingHydrationLog);
   },
 
   acknowledgePendingLogs: (ids: string[]): void => {

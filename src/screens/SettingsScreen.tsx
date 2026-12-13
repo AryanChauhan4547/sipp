@@ -1,51 +1,274 @@
-import { Chip, Vessels } from '../components/Controls';
-import { send } from '../services/export';
+import { useState, useCallback, type ReactNode } from 'react';
 import {
   Alert,
+  AppState,
   Linking,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
   TextInput,
   View,
 } from 'react-native';
-import { PRIVACY_POLICY_URL, SUPPORT_URL, CONTACT_URL } from '../config/links';
-
-import { useCallback, useState } from 'react';
+import Animated, {
+  useAnimatedStyle,
+  withSpring,
+} from 'react-native-reanimated';
+import { springs } from '../motion/springs';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
-import { GlassCard } from '../components/GlassCard';
-import { useHydrationStore } from '../store/hydrationStore';
-import { useSippTheme } from '../theme/colors';
-import type { HydrationState } from '../store/hydrationStore';
+import { Gyroscope } from 'expo-sensors';
+import notifee, { AuthorizationStatus } from '@notifee/react-native';
+import { liveActivityBridge } from '../native/liveActivity';
 import {
   getExactAlarmPermissionState,
   openExactAlarmSettings,
   requestReminderPermission,
+  hasWidgetBridge,
 } from '../services/notifications';
-
-const INTERVALS = [30, 45, 60, 90, 120] as const;
-type TimeKey = 'quietHoursStart' | 'quietHoursEnd';
-
-export function SettingsScreen() {
-  const theme = useSippTheme();
-  const goal = useHydrationStore((state) => state.baseGoal);
-  const reminders = useHydrationStore((state) => state.reminders);
-  const setGoal = useHydrationStore((state) => state.setDailyGoal);
-  const setReminders = useHydrationStore((state) => state.setReminderSettings);
-  const setTheme = useHydrationStore((state) => state.setTheme);
-  const preference = useHydrationStore((state) => state.theme);
-  const [goalDraft, setGoalDraft] = useState(String(goal));
-  const [timeTarget, setTimeTarget] = useState<TimeKey | null>(null);
-  const [exactAlarmEnabled, setExactAlarmEnabled] = useState<boolean | null>(
-    null,
+import { permissionLabel } from '../store/summary';
+import { Chip, Vessels } from '../components/Controls';
+import {
+  Header,
+  Text,
+  Icon,
+  type IconName,
+  row,
+  Sheet,
+} from '../components/Matte';
+import { useHydrationStore } from '../store/hydrationStore';
+import { matte } from '../theme/tokens';
+import { useSippTheme } from '../theme/colors';
+import { send } from '../services/export';
+import { PRIVACY_POLICY_URL, SUPPORT_URL, CONTACT_URL } from '../config/links';
+const android = Platform.OS === 'android',
+  ios = Platform.OS === 'ios';
+const time = (v: string) => {
+  const [h, m] = v.split(':');
+  return (+h % 12 || 12) + ':' + m + (+h >= 12 ? ' PM' : ' AM');
+};
+const duration = (m: number) => (m % 60 ? m + 'm' : m / 60 + 'h');
+function Group({ name, children }: { name: string; children: ReactNode }) {
+  const t = useSippTheme();
+  return (
+    <View style={{ marginTop: 20 }}>
+      <Text
+        style={{
+          marginLeft: 16,
+          marginBottom: 7,
+          fontSize: 13,
+          color: t.inkMuted,
+        }}
+      >
+        {name}
+      </Text>
+      <View
+        style={{
+          borderWidth: 1,
+          borderColor: t.line,
+          borderRadius: 18,
+          paddingHorizontal: 15,
+          backgroundColor: t.surface,
+        }}
+      >
+        {children}
+      </View>
+    </View>
   );
-  const state = useHydrationStore();
-  const [modal, show] = useState(''),
-    [error, E] = useState('');
+}
+function Toggle({
+  label,
+  active,
+  enabled,
+  toggle,
+}: {
+  label: string;
+  active: boolean;
+  enabled: boolean;
+  toggle: (v: boolean) => void;
+}) {
+  const style = useAnimatedStyle(() => ({
+    transform: [{ translateX: withSpring(active ? 17 : 0, springs.snappy) }],
+  }));
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityState={{ checked: active, disabled: !enabled }}
+      hitSlop={6}
+      disabled={!enabled}
+      onPress={() => toggle(!active)}
+      style={{
+        width: 43,
+        height: 26,
+        padding: 2,
+        borderRadius: 16,
+        backgroundColor: active ? '#4A8BAE' : '#B7C1C6',
+      }}
+    >
+      <Animated.View
+        style={[
+          { width: 22, height: 22, borderRadius: 12, backgroundColor: 'white' },
+          style,
+        ]}
+      />
+    </Pressable>
+  );
+}
+function Item({
+  title,
+  icon,
+  hint,
+  value,
+  onPress,
+  toggle,
+  checked,
+  status,
+  last,
+  danger,
+  allow = true,
+}: {
+  title: string;
+  icon?: IconName;
+  hint?: string;
+  value?: string;
+  onPress?: () => void;
+  toggle?: (v: boolean) => void;
+  checked?: boolean;
+  status?: boolean | null;
+  last?: boolean;
+  danger?: boolean;
+  allow?: boolean;
+}) {
+  const t = useSippTheme();
+  const [bg, fg] =
+    status === null
+      ? [t.surfaceRaised, t.inkMuted]
+      : status
+        ? matte.allowed
+        : matte.action;
+  return (
+    <View
+      style={{
+        ...row,
+        minHeight: hint ? 53 : 41,
+        borderBottomWidth: last ? 0 : 1,
+        borderColor: t.line,
+        gap: 5,
+      }}
+    >
+      <Pressable
+        disabled={(!onPress && !toggle) || !allow}
+        onPress={onPress ?? (() => toggle?.(!checked))}
+        style={{ ...row, flex: 1, gap: 7, minHeight: 40, paddingVertical: 7 }}
+      >
+        {icon && <Icon name={icon} size={18} color={t.ink} />}
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontSize: 14.5, color: danger ? t.danger : t.ink }}>
+            {title}
+          </Text>
+          {hint && (
+            <Text style={{ color: t.inkMuted, fontSize: 12 }}>{hint}</Text>
+          )}
+        </View>
+        {value && (
+          <Text
+            style={
+              status === undefined
+                ? { color: t.inkMuted, fontSize: 13.5 }
+                : {
+                    color: fg,
+                    backgroundColor: bg,
+                    fontSize: 12,
+                    borderRadius: 13,
+                    paddingHorizontal: 8,
+                    paddingVertical: 4,
+                    overflow: 'hidden',
+                  }
+            }
+          >
+            {value}
+          </Text>
+        )}
+        {!toggle && !danger && status === undefined && (
+          <Text style={{ color: t.inkFaint, fontSize: 20 }}>›</Text>
+        )}
+      </Pressable>
+      {toggle && (
+        <Toggle
+          label={title}
+          active={!!checked}
+          enabled={allow}
+          toggle={toggle}
+        />
+      )}
+    </View>
+  );
+}
+const initial = {
+  notify: null as boolean | null,
+  background: null as boolean | null,
+  exact: null as boolean | null,
+  gyro: false,
+  live: false,
+};
+export function SettingsScreen() {
+  const theme = useSippTheme(),
+    state = useHydrationStore(),
+    r = state.reminders,
+    top = useSafeAreaInsets().top;
+  const [device, update] = useState(initial),
+    [modal, show] = useState(''),
+    [error, E] = useState(''),
+    [draft, edit] = useState('');
+  const refresh = useCallback(async () => {
+    if (!android && !ios) return;
+    const [settings, gyro, exact, background, live] = await Promise.all([
+      notifee.getNotificationSettings().catch(() => null),
+      Gyroscope.isAvailableAsync().catch(() => false),
+      getExactAlarmPermissionState().catch(() => null),
+      android
+        ? notifee
+            .isBatteryOptimizationEnabled()
+            .then((b) => !b)
+            .catch(() => null)
+        : liveActivityBridge.timeSensitive(),
+      ios ? liveActivityBridge.isAvailable() : hasWidgetBridge(),
+    ]);
+    update({
+      notify: settings
+        ? [
+            AuthorizationStatus.AUTHORIZED,
+            AuthorizationStatus.PROVISIONAL,
+          ].includes(settings.authorizationStatus)
+        : null,
+      exact,
+      background: background === null ? null : background && exact !== false,
+      gyro,
+      live,
+    });
+  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      void refresh();
+      const sub = AppState.addEventListener('change', (a) => {
+        if (a === 'active') void refresh();
+      });
+      return () => sub.remove();
+    }, [refresh]),
+  );
+  function perform(task: () => Promise<unknown>) {
+    E('');
+    void task()
+      .then(refresh)
+      .catch(() => E('Open Sipp in system settings to change access.'));
+  }
+  async function notify() {
+    if (device.notify || !(await requestReminderPermission()))
+      await (android
+        ? notifee.openNotificationSettings()
+        : Linking.openSettings());
+    else state.setReminderSettings({ enabled: true });
+  }
   const message =
     'Erase all local drinks, badges, vessels and settings? Shared copies and backups are separate.';
   function reset() {
@@ -79,714 +302,260 @@ export function SettingsScreen() {
       clearTimeout(timeout);
     }
   }
-  const goalValue = Number(goalDraft);
-  const saveGoal = () => {
-    if (Number.isFinite(goalValue) && goalValue >= 500 && goalValue <= 10000) {
-      const nextGoal = Math.round(goalValue / 100) * 100;
-      setGoal(nextGoal);
-      setGoalDraft(String(nextGoal));
-    } else {
-      setGoalDraft(String(goal));
-    }
-  };
-  const refreshExactAlarmPermission = useCallback(() => {
-    if (Platform.OS === 'android') {
-      void getExactAlarmPermissionState()
-        .then(setExactAlarmEnabled)
-        .catch(() => setExactAlarmEnabled(false));
-    }
-  }, []);
-  useFocusEffect(refreshExactAlarmPermission);
-  const changeRemindersEnabled = async (enabled: boolean) => {
-    if (!enabled) {
-      setReminders({ enabled: false });
-      return;
-    }
-    const granted = await requestReminderPermission();
-    setReminders({ enabled: granted });
-  };
-
+  const close = () => show('');
+  const wake = modal === 'Wake',
+    sleep = modal === 'Sleep';
+  const goal = Number(draft);
   return (
     <ScrollView
-      style={[styles.page, { backgroundColor: theme.background }]}
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
+      style={{ backgroundColor: theme.background }}
+      contentContainerStyle={{
+        paddingHorizontal: 22,
+        paddingTop: Math.max(55, top + 10),
+        width: '100%',
+        maxWidth: 560,
+        alignSelf: 'center',
+        paddingBottom: 24,
+      }}
     >
-      <View style={styles.header}>
-        <Text style={[styles.eyebrow, { color: theme.accent }]}>
-          MAKE IT YOURS
-        </Text>
-        <Text style={[styles.title, { color: theme.ink }]}>Settings</Text>
-      </View>
-
-      <Text style={[styles.section, { color: theme.inkMuted }]}>
-        YOUR DAILY GOAL
-      </Text>
-      <GlassCard style={styles.card}>
-        <View style={styles.goalHeader}>
-          <View>
-            <Text style={[styles.itemTitle, { color: theme.ink }]}>
-              Daily hydration
-            </Text>
-            <Text style={[styles.itemHint, { color: theme.inkMuted }]}>
-              A personal target that feels right
-            </Text>
-          </View>
-          <Text style={[styles.goalUnit, { color: theme.accent }]}>ml</Text>
-        </View>
-        <View style={styles.goalInputRow}>
-          <Pressable
-            onPress={() => {
-              const next = Math.max(500, goal - 250);
-              setGoal(next);
-              setGoalDraft(String(next));
-            }}
-            style={[
-              styles.step,
-              { backgroundColor: theme.surfaceRaised, borderColor: theme.line },
-            ]}
-          >
-            <Text style={[styles.stepText, { color: theme.ink }]}>−</Text>
-          </Pressable>
-          <TextInput
-            value={goalDraft}
-            onChangeText={setGoalDraft}
-            onBlur={saveGoal}
-            onSubmitEditing={saveGoal}
-            keyboardType="number-pad"
-            returnKeyType="done"
-            selectTextOnFocus
-            style={[
-              styles.goalInput,
-              {
-                color: theme.ink,
-                backgroundColor: theme.surfaceRaised,
-                borderColor: theme.line,
-              },
-            ]}
-            accessibilityLabel="Daily goal in milliliters"
-          />
-          <Pressable
-            onPress={() => {
-              const next = Math.min(10000, goal + 250);
-              setGoal(next);
-              setGoalDraft(String(next));
-            }}
-            style={[
-              styles.step,
-              { backgroundColor: theme.surfaceRaised, borderColor: theme.line },
-            ]}
-          >
-            <Text style={[styles.stepText, { color: theme.ink }]}>＋</Text>
-          </Pressable>
-        </View>
-        <View style={styles.goalPresets}>
-          {[2000, 2500, 3000, 3500].map((amount) => (
-            <Pressable
-              key={amount}
-              onPress={() => {
-                setGoal(amount);
-                setGoalDraft(String(amount));
-              }}
-              style={[
-                styles.preset,
-                {
-                  borderColor: goal === amount ? theme.accent : theme.line,
-                  backgroundColor:
-                    goal === amount ? theme.accentSoft : theme.surfaceRaised,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.presetText,
-                  { color: goal === amount ? theme.accent : theme.inkMuted },
-                ]}
-              >
-                {amount / 1000}L
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-      </GlassCard>
-
-      <Text style={[styles.section, { color: theme.inkMuted }]}>REMINDERS</Text>
-      <GlassCard style={styles.card}>
-        <SettingToggle
-          title="Gentle reminders"
-          hint="A little nudge through the day"
-          value={reminders.enabled}
-          onValueChange={(value) => {
-            void changeRemindersEnabled(value);
+      <Header title="SETTINGS" />
+      <Group name="DEVICE & PERMISSIONS">
+        <Item
+          title="Notifications"
+          icon="bell"
+          status={device.notify}
+          value={permissionLabel(device.notify, 'Allowed', 'Turn On')}
+          allow={ios || android}
+          onPress={() => perform(notify)}
+        />
+        <Item
+          title={ios ? 'Time-Sensitive Alerts' : 'Background & Exact Alarms'}
+          icon="battery"
+          status={device.background}
+          value={permissionLabel(
+            device.background,
+            ios ? 'Allowed' : 'Unrestricted',
+            'Fix Now',
+          )}
+          allow={ios || android}
+          onPress={() =>
+            perform(() =>
+              ios
+                ? Linking.openSettings()
+                : device.exact === false
+                  ? openExactAlarmSettings()
+                  : notifee.openBatteryOptimizationSettings(),
+            )
+          }
+        />
+        <Item
+          title="Motion & Gyroscope"
+          hint="Liquid wave tilt"
+          icon="motion"
+          toggle={(v) => state.configure({ gyroEnabled: v })}
+          allow={device.gyro}
+          checked={device.gyro && state.gyroEnabled}
+        />
+        <Item
+          title="Live Activity & Widgets"
+          icon="layers"
+          allow={ios || device.live}
+          toggle={(v) =>
+            device.live
+              ? state.configure({ liveEnabled: v })
+              : perform(() => Linking.openSettings())
+          }
+          checked={state.liveEnabled && device.live}
+        />
+        <Item
+          title="Haptics & Sound"
+          icon="sound"
+          last
+          checked={state.hapticsEnabled || state.soundEnabled}
+          toggle={(v) =>
+            state.configure({ hapticsEnabled: v, soundEnabled: v })
+          }
+        />
+      </Group>
+      <Group name="HYDRATION & SCHEDULE">
+        <Item
+          title="Daily Goal"
+          value={state.baseGoal.toLocaleString('en-US') + ' ml'}
+          onPress={() => {
+            edit(String(state.baseGoal));
+            show('Daily Goal');
           }}
         />
-        {Platform.OS === 'android' && exactAlarmEnabled === false ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              void openExactAlarmSettings()
-                .then(refreshExactAlarmPermission)
-                .catch(() => E('Could not open alarm settings.'));
-            }}
-            style={[
-              styles.exactAlarmPrompt,
-              { backgroundColor: theme.accentSoft, borderColor: theme.line },
-            ]}
-          >
-            <Text style={[styles.exactAlarmTitle, { color: theme.ink }]}>
-              Allow precise reminders
-            </Text>
-            <Text style={[styles.itemHint, { color: theme.inkMuted }]}>
-              Exact alarms are off. Sipp can still schedule approximate
-              reminders; open Android settings to enable precise timing.
-            </Text>
-          </Pressable>
-        ) : null}
-        <View style={[styles.separator, { backgroundColor: theme.line }]} />
-        <Text
-          style={[styles.itemTitle, { color: theme.ink, marginBottom: 12 }]}
-        >
-          Remind me every
-        </Text>
-        <View style={styles.intervalRow}>
-          {INTERVALS.map((minutes) => (
-            <Pressable
-              key={minutes}
-              onPress={() => setReminders({ intervalMinutes: minutes })}
-              style={[
-                styles.interval,
-                {
-                  borderColor:
-                    reminders.intervalMinutes === minutes
-                      ? theme.accent
-                      : theme.line,
-                  backgroundColor:
-                    reminders.intervalMinutes === minutes
-                      ? theme.accentSoft
-                      : theme.surfaceRaised,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.intervalText,
-                  {
-                    color:
-                      reminders.intervalMinutes === minutes
-                        ? theme.accent
-                        : theme.inkMuted,
-                  },
-                ]}
-              >
-                {minutes < 60 ? `${minutes}m` : `${minutes / 60}h`}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-        <View style={[styles.separator, { backgroundColor: theme.line }]} />
-        <SettingToggle
-          title="Quiet hours"
-          hint="Keep your evenings peaceful"
-          value={reminders.quietHoursEnabled}
-          onValueChange={(value) => setReminders({ quietHoursEnabled: value })}
+        <Item
+          title="Wake & Sleep"
+          value={time(r.quietHoursEnd) + ' – ' + time(r.quietHoursStart)}
+          onPress={() => show('Wake & Sleep')}
         />
-        <View style={styles.timeRow}>
-          <TimeButton
-            label="SLEEP"
-            value={reminders.quietHoursStart}
-            onPress={() => setTimeTarget('quietHoursStart')}
-            disabled={false}
-          />
-          <Text style={[styles.timeDash, { color: theme.inkFaint }]}>—</Text>
-          <TimeButton
-            label="WAKE"
-            value={reminders.quietHoursEnd}
-            onPress={() => setTimeTarget('quietHoursEnd')}
-            disabled={false}
-          />
-        </View>
-        <View style={[styles.separator, { backgroundColor: theme.line }]} />
-        <SettingToggle
-          title="Pause at your goal"
-          hint="Resume reminders tomorrow"
-          value={reminders.autoPauseAtGoal}
-          onValueChange={(value) => setReminders({ autoPauseAtGoal: value })}
-        />
-      </GlassCard>
-
-      <Text style={[styles.section, { color: theme.inkMuted }]}>
-        APPEARANCE
-      </Text>
-      <GlassCard style={styles.card}>
-        <Text style={[styles.itemTitle, { color: theme.ink }]}>
-          Choose your look
-        </Text>
-        <Text
-          style={[styles.itemHint, { color: theme.inkMuted, marginTop: 4 }]}
-        >
-          Dark mode uses true OLED black
-        </Text>
-        <View
-          style={[styles.themeRow, { backgroundColor: theme.surfaceRaised }]}
-        >
-          {(['light', 'dark', 'system'] as const).map((option) => (
-            <Pressable
-              key={option}
-              onPress={() => setTheme(option)}
-              style={[
-                styles.themeOption,
-                preference === option && { backgroundColor: theme.accent },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.themeIcon,
-                  { color: preference === option ? '#FFFFFF' : theme.inkMuted },
-                ]}
-              >
-                {option === 'light' ? '☼' : option === 'dark' ? '◐' : '◌'}
-              </Text>
-              <Text
-                style={[
-                  styles.themeText,
-                  { color: preference === option ? '#FFFFFF' : theme.inkMuted },
-                ]}
-              >
-                {option[0].toUpperCase() + option.slice(1)}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-      </GlassCard>
-      <GlassCard style={styles.card}>
-        {(['smartResetOnLog', 'hapticsEnabled', 'soundEnabled'] as const).map(
-          (k, i) => (
-            <SettingToggle
-              key={k}
-              title={['Smart reset', 'Haptics', 'Water drop sound'][i]}
-              hint={
-                [
-                  'Restart the reminder timer after logging',
-                  'Feel each pour',
-                  'Play when adding a drink',
-                ][i]
+        <Item
+          title="Smart Reset Reminders"
+          value={'Every ' + duration(r.intervalMinutes)}
+          checked={r.enabled && state.smartResetOnLog}
+          onPress={() => show('Smart Reset Reminders')}
+          toggle={(v) =>
+            perform(async () => {
+              if (v && !device.notify) {
+                if ((android || ios) && !(await requestReminderPermission())) {
+                  await Linking.openSettings();
+                  return;
+                }
               }
-              value={state[k]}
-              onValueChange={(value) => state.configure({ [k]: value })}
+              state.configure({ smartResetOnLog: v });
+              state.setReminderSettings({ enabled: v });
+            })
+          }
+        />
+        <Vessels
+          trigger={(open) => (
+            <Item
+              title="My Vessels"
+              value={state.vessels.length + ' saved'}
+              last
+              onPress={open}
             />
-          ),
-        )}
-        <Text style={{ color: theme.ink }}>
-          Caffeine alert · hours before sleep
-        </Text>
-        <View style={{ flexDirection: 'row', gap: 4, marginVertical: 12 }}>
-          {[4, 6, 7, 8, 10].map((n) => (
-            <Chip
-              key={n}
-              active={state.caffeineHours === n}
-              label={n + 'h'}
-              action={() => state.configure({ caffeineHours: n })}
-            />
-          ))}
-        </View>
-        <Vessels />
-      </GlassCard>
-      <Text style={[styles.section, { color: theme.inkMuted }]}>
-        DATA & PRIVACY
-      </Text>
-      <View style={{ gap: 8 }}>
-        <Chip
-          label="Export data · CSV"
-          action={() => {
+          )}
+        />
+      </Group>
+      <Group name="DATA & PRIVACY">
+        <Item
+          title="Export Data (CSV)"
+          onPress={() => {
             E('');
             void send().catch(() => E('Unable to export on this device.'));
           }}
         />
-        <Chip
-          label="Privacy Policy"
-          action={() => void openPage(PRIVACY_POLICY_URL)}
+        <Item
+          title="Privacy Policy & Support"
+          onPress={() => show('Privacy Policy & Support')}
         />
-        <Chip
-          label="Support / Contact"
-          action={() => void openPage(SUPPORT_URL)}
-        />
-        <Pressable
-          accessibilityRole="button"
-          style={{ padding: 15 }}
+        <Item
+          title="Reset All Data"
+          danger
+          last
           onPress={() =>
             Platform.OS === 'web'
-              ? show('Reset / Delete All Data')
-              : Alert.alert('Reset / Delete All Data?', message, [
+              ? show('Reset All Data')
+              : Alert.alert('Reset All Data?', message, [
                   { text: 'Cancel', style: 'cancel' },
                   {
-                    text: 'Delete all data',
+                    text: 'Reset All Data',
                     style: 'destructive',
                     onPress: reset,
                   },
                 ])
           }
-        >
-          <Text
-            style={{
-              color: theme.danger,
-              textAlign: 'center',
-              fontWeight: '700',
-            }}
-          >
-            Reset / Delete All Data
-          </Text>
-        </Pressable>
-        <Text style={{ color: theme.danger }}>{error}</Text>
-      </View>
-      <Modal
-        transparent
-        animationType="fade"
-        visible={!!modal}
-        onRequestClose={() => show('')}
-      >
-        <View
-          style={{
-            flex: 1,
-            backgroundColor: '#00132288',
-            justifyContent: 'center',
-            padding: 24,
-          }}
-        >
-          <View
-            style={{
-              padding: 24,
-              borderRadius: 24,
-              backgroundColor: theme.surface,
-              gap: 18,
-            }}
-          >
-            <Text style={{ fontSize: 22, fontWeight: '700', color: theme.ink }}>
-              {modal}
+        />
+      </Group>
+      {!!error && <Text style={{ color: theme.danger }}>{error}</Text>}
+      {!!modal && (
+        <Sheet title={modal} close={close}>
+          {modal === 'Daily Goal' && (
+            <>
+              <TextInput
+                accessibilityLabel="Daily goal in milliliters"
+                style={{
+                  fontVariant: ['tabular-nums'],
+                  fontSize: 28,
+                  color: theme.ink,
+                  padding: 12,
+                }}
+                keyboardType="number-pad"
+                value={draft}
+                onChangeText={edit}
+                selectTextOnFocus
+              />
+              {Number.isInteger(goal) && goal >= 500 && goal <= 10000 ? (
+                <Chip
+                  label="Save"
+                  active
+                  action={() => {
+                    state.setDailyGoal(goal);
+                    close();
+                  }}
+                />
+              ) : (
+                <Text>500 – 10,000 ml</Text>
+              )}
+            </>
+          )}
+          {modal === 'Wake & Sleep' && (
+            <>
+              <Item
+                title="Wake"
+                value={time(r.quietHoursEnd)}
+                onPress={() => show('Wake')}
+              />
+              <Item
+                title="Sleep"
+                value={time(r.quietHoursStart)}
+                onPress={() => show('Sleep')}
+              />
+            </>
+          )}
+          {(wake || sleep) &&
+            Array.from(
+              { length: 48 },
+              (_, i) =>
+                String(Math.floor(i / 2)).padStart(2, '0') +
+                ':' +
+                (i % 2 ? '30' : '00'),
+            )
+              .filter((v) => v !== (wake ? r.quietHoursStart : r.quietHoursEnd))
+              .map((v) => (
+                <Chip
+                  key={v}
+                  label={time(v)}
+                  active={v === (wake ? r.quietHoursEnd : r.quietHoursStart)}
+                  action={() => {
+                    state.setReminderSettings({
+                      [wake ? 'quietHoursEnd' : 'quietHoursStart']: v,
+                      quietHoursEnabled: true,
+                    });
+                    show('Wake & Sleep');
+                  }}
+                />
+              ))}
+          {modal === 'Smart Reset Reminders' &&
+            [30, 45, 60, 90, 120].map((n) => (
+              <Chip
+                key={n}
+                label={'Every ' + duration(n)}
+                active={n === r.intervalMinutes}
+                action={() => {
+                  state.setReminderSettings({ intervalMinutes: n });
+                  close();
+                }}
+              />
+            ))}
+          {modal === 'Privacy Policy & Support' && (
+            <>
+              <Chip
+                label="Privacy Policy"
+                action={() => void openPage(PRIVACY_POLICY_URL)}
+              />
+              <Chip label="Support" action={() => void openPage(SUPPORT_URL)} />
+            </>
+          )}
+          {modal === 'Privacy Policy' && (
+            <Text>
+              Sipp stores your drinks, settings and goals on this device. Shared
+              widgets and Live Activities can show your progress. We do not
+              collect, track or sell personal data. Export or reset your records
+              in Settings. Backups and exported files are separate.
             </Text>
-            {modal === 'Privacy Policy' ? (
-              <Text style={{ color: theme.ink, lineHeight: 22 }}>
-                Sipp stores your routine, weight, drinks and goals locally using
-                MMKV. Widgets and Live Activities use local snapshots and iOS
-                App Groups. Lock screens can show progress. Motion readings are
-                not stored. Sipp collects, tracks and sells no personal data.
-                You control CSV export and sharing. Reset removes local tracking
-                data. Backups and exported copies are separate.
-              </Text>
-            ) : (
-              <>
-                <Text style={{ color: theme.ink }}>{message}</Text>
-                <Chip label="Permanently delete" active action={reset} />
-              </>
-            )}
-            <Chip label="Close" action={() => show('')} />
-          </View>
-        </View>
-      </Modal>
-      <Text style={[styles.footer, { color: theme.inkFaint }]}>
-        SIPP · A BETTER WAY TO FEEL GOOD
-      </Text>
-      <TimePicker
-        visible={timeTarget !== null}
-        selected={timeTarget ? reminders[timeTarget] : '22:00'}
-        onClose={() => setTimeTarget(null)}
-        onSelect={(value) => {
-          if (timeTarget)
-            setReminders({ [timeTarget]: value } as Partial<
-              HydrationState['reminders']
-            >);
-          setTimeTarget(null);
-        }}
-      />
+          )}
+          {modal === 'Reset All Data' && (
+            <>
+              <Text>{message}</Text>
+              <Chip label="Permanently delete" active action={reset} />
+            </>
+          )}
+        </Sheet>
+      )}
     </ScrollView>
   );
 }
-
-function SettingToggle({
-  title,
-  hint,
-  value,
-  onValueChange,
-}: {
-  title: string;
-  hint: string;
-  value: boolean;
-  onValueChange: (value: boolean) => void;
-}) {
-  const theme = useSippTheme();
-  return (
-    <View style={styles.toggleRow}>
-      <View style={styles.toggleText}>
-        <Text style={[styles.itemTitle, { color: theme.ink }]}>{title}</Text>
-        <Text style={[styles.itemHint, { color: theme.inkMuted }]}>{hint}</Text>
-      </View>
-      <Switch
-        value={value}
-        onValueChange={onValueChange}
-        trackColor={{ false: theme.line, true: theme.accent }}
-        thumbColor="#FFFFFF"
-      />
-    </View>
-  );
-}
-
-function TimeButton({
-  label,
-  value,
-  onPress,
-  disabled,
-}: {
-  label: string;
-  value: string;
-  onPress: () => void;
-  disabled: boolean;
-}) {
-  const theme = useSippTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      style={[
-        styles.timeButton,
-        {
-          backgroundColor: theme.surfaceRaised,
-          borderColor: theme.line,
-          opacity: disabled ? 0.45 : 1,
-        },
-      ]}
-    >
-      <Text style={[styles.timeLabel, { color: theme.inkMuted }]}>{label}</Text>
-      <Text style={[styles.timeValue, { color: theme.ink }]}>
-        {formatTime(value)}
-      </Text>
-    </Pressable>
-  );
-}
-
-function TimePicker({
-  visible,
-  selected,
-  onClose,
-  onSelect,
-}: {
-  visible: boolean;
-  selected: string;
-  onClose: () => void;
-  onSelect: (value: string) => void;
-}) {
-  const theme = useSippTheme();
-  const times = Array.from(
-    { length: 48 },
-    (_, index) =>
-      `${String(Math.floor(index / 2)).padStart(2, '0')}:${index % 2 ? '30' : '00'}`,
-  );
-  return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-    >
-      <View style={styles.modalRoot}>
-        <Pressable onPress={onClose} style={styles.scrim} />
-        <View style={[styles.timeSheet, { backgroundColor: theme.surface }]}>
-          <View style={styles.timeSheetTop}>
-            <Text style={[styles.sheetTitle, { color: theme.ink }]}>
-              Choose a time
-            </Text>
-            <Pressable onPress={onClose}>
-              <Text style={[styles.sheetDone, { color: theme.accent }]}>
-                Done
-              </Text>
-            </Pressable>
-          </View>
-          <ScrollView
-            style={styles.timeOptions}
-            showsVerticalScrollIndicator={false}
-          >
-            {times.map((time) => (
-              <Pressable
-                key={time}
-                onPress={() => onSelect(time)}
-                style={[
-                  styles.timeOption,
-                  selected === time && { backgroundColor: theme.accentSoft },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.timeOptionText,
-                    { color: selected === time ? theme.accent : theme.ink },
-                  ]}
-                >
-                  {formatTime(time)}
-                </Text>
-                {selected === time ? (
-                  <Text style={{ color: theme.accent }}>✓</Text>
-                ) : null}
-              </Pressable>
-            ))}
-          </ScrollView>
-        </View>
-      </View>
-    </Modal>
-  );
-}
-
-function formatTime(time: string): string {
-  const [rawHours, rawMinutes] = time.split(':').map(Number);
-  const hour = rawHours % 12 || 12;
-  return `${hour}:${String(rawMinutes).padStart(2, '0')} ${rawHours < 12 ? 'AM' : 'PM'}`;
-}
-
-const styles = StyleSheet.create({
-  page: { flex: 1 },
-  content: { paddingHorizontal: 22, paddingTop: 22, paddingBottom: 36 },
-  header: { marginBottom: 23 },
-  eyebrow: {
-    fontSize: 10,
-    letterSpacing: 1.7,
-    fontWeight: '700',
-    marginBottom: 6,
-  },
-  title: { fontSize: 32, fontWeight: '700', letterSpacing: -1.1 },
-  section: {
-    fontSize: 10,
-    letterSpacing: 1.2,
-    fontWeight: '700',
-    marginLeft: 4,
-    marginBottom: 9,
-    marginTop: 7,
-  },
-  card: { marginBottom: 16 },
-  goalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  itemTitle: { fontSize: 14, fontWeight: '600' },
-  itemHint: { fontSize: 11, marginTop: 4 },
-  goalUnit: { fontSize: 12, fontWeight: '700' },
-  goalInputRow: {
-    flexDirection: 'row',
-    gap: 9,
-    alignItems: 'center',
-    marginTop: 17,
-  },
-  step: {
-    width: 46,
-    height: 48,
-    borderRadius: 15,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stepText: { fontSize: 21 },
-  goalInput: {
-    height: 48,
-    borderRadius: 15,
-    borderWidth: 1,
-    flex: 1,
-    textAlign: 'center',
-    fontSize: 19,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-  },
-  goalPresets: { flexDirection: 'row', gap: 7, marginTop: 12 },
-  preset: {
-    borderRadius: 11,
-    paddingVertical: 7,
-    paddingHorizontal: 12,
-    borderWidth: 1,
-  },
-  presetText: { fontSize: 11, fontWeight: '600' },
-  exactAlarmPrompt: {
-    borderWidth: 1,
-    borderRadius: 14,
-    padding: 12,
-    marginTop: 12,
-  },
-  exactAlarmTitle: { fontSize: 12, fontWeight: '700', marginBottom: 4 },
-  toggleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: 49,
-  },
-  toggleText: { flex: 1, paddingRight: 8 },
-  separator: { height: StyleSheet.hairlineWidth, marginVertical: 14 },
-  intervalRow: { flexDirection: 'row', gap: 7 },
-  interval: {
-    flex: 1,
-    height: 38,
-    borderWidth: 1,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  intervalText: { fontSize: 11, fontWeight: '700' },
-  timeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginTop: 11,
-  },
-  timeButton: {
-    flex: 1,
-    borderWidth: 1,
-    borderRadius: 14,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-  },
-  timeLabel: { fontSize: 9, fontWeight: '700', letterSpacing: 0.8 },
-  timeValue: { marginTop: 5, fontSize: 15, fontWeight: '700' },
-  timeDash: { fontSize: 16 },
-  themeRow: {
-    flexDirection: 'row',
-    borderRadius: 16,
-    padding: 4,
-    marginTop: 17,
-  },
-  themeOption: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 12,
-    paddingVertical: 10,
-  },
-  themeIcon: { fontSize: 15, marginBottom: 3 },
-  themeText: { fontSize: 10, fontWeight: '600' },
-  footer: {
-    textAlign: 'center',
-    marginTop: 10,
-    fontSize: 9,
-    fontWeight: '700',
-    letterSpacing: 1.5,
-  },
-  modalRoot: { flex: 1, justifyContent: 'flex-end' },
-  scrim: { ...StyleSheet.absoluteFill, backgroundColor: '#0009' },
-  timeSheet: {
-    maxHeight: '72%',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingHorizontal: 23,
-    paddingTop: 19,
-    paddingBottom: 25,
-  },
-  timeSheetTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingBottom: 13,
-  },
-  sheetTitle: { fontSize: 20, fontWeight: '700' },
-  sheetDone: { fontSize: 14, fontWeight: '700', padding: 6 },
-  timeOptions: { maxHeight: 470 },
-  timeOption: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 12,
-  },
-  timeOptionText: { fontSize: 14, fontWeight: '500' },
-});
