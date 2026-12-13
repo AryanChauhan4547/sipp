@@ -55,7 +55,10 @@ jobs:
         run: |
           df -h .
           free -h
-          sudo fallocate -l 4G /swap-sipp
+          # Reclaim unused preinstalled toolchains on the disposable hosted VM.
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h .
+          sudo fallocate -l 2G /swap-sipp
           sudo chmod 600 /swap-sipp
           sudo mkswap /swap-sipp
           sudo swapon /swap-sipp

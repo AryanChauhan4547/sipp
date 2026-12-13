@@ -93,6 +93,10 @@ export function LiquidHeroCanvas({ progress, colors, bubbleKey, celebrationKey }
     'worklet';
     return Math.max(0, Math.min(1, (clock.value - celebrationStart.value) / 1500));
   });
+  const ringX=useDerivedValue(()=>width.value/2)
+  const ringY=useDerivedValue(()=>height.value/2)
+  const ringRadius=useDerivedValue(()=>celebrationProgress.value*width.value*.65)
+  const ringOpacity=useDerivedValue(()=>1-celebrationProgress.value)
   const bubbles = useMemo(() => Array.from({ length: 9 }, (_, index) => index), []);
   const particles = useMemo(() => Array.from({ length: 18 }, (_, index) => index), []);
 
@@ -107,6 +111,7 @@ export function LiquidHeroCanvas({ progress, colors, bubbleKey, celebrationKey }
         </Path>
         <Path path={waveTwo} color={`${colors[0]}66`} />
         {bubbles.map((index) => <Bubble key={index} index={index} width={width} height={height} progress={bubbleProgress} clock={clock} />)}
+        <Circle cx={ringX} cy={ringY} r={ringRadius} opacity={ringOpacity} style="stroke" strokeWidth={2} color="#ffffff"/>
         {particles.map((index) => <CelebrationParticle key={index} index={index} count={particles.length} width={width} height={height} progress={celebrationProgress} />)}
       </Canvas>
     </View>

@@ -40,17 +40,25 @@ export function getLocalDateKey(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
-export function calculateHydration(amountMl: number, drinkType: DrinkType): number {
+export function calculateHydration(
+  amountMl: number,
+  drinkType: DrinkType,
+): number {
   if (!Number.isFinite(amountMl) || amountMl <= 0) {
     throw new RangeError('Drink amount must be a positive finite number.');
   }
   return Math.round(amountMl * DRINK_TYPES[drinkType]);
 }
 
-export function getDailyIntake(logs: readonly HydrationLog[], date: Date): number {
+export function getDailyIntake(
+  logs: readonly HydrationLog[],
+  date: Date,
+): number {
   const dateKey = getLocalDateKey(date);
   return logs.reduce((total, log) => {
-    return getLocalDateKey(new Date(log.loggedAt)) === dateKey ? total + log.hydrationMl : total;
+    return getLocalDateKey(new Date(log.loggedAt)) === dateKey
+      ? total + log.hydrationMl
+      : total;
   }, 0);
 }
 
@@ -70,7 +78,11 @@ export function aggregateHistory(
   }
 
   const history: DailyHistory[] = [];
-  const cursor = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate());
+  const cursor = new Date(
+    endDate.getFullYear(),
+    endDate.getMonth(),
+    endDate.getDate(),
+  );
   cursor.setDate(cursor.getDate() - days + 1);
   for (let index = 0; index < days; index += 1) {
     const date = getLocalDateKey(cursor);
@@ -85,19 +97,30 @@ export function calculateStreak(
   logs: readonly HydrationLog[],
   dailyGoalMl: number,
   today: Date = new Date(),
+  goals: Record<string, number> = {},
 ): number {
   const totals = new Map<string, number>();
   for (const log of logs) {
     const date = getLocalDateKey(new Date(log.loggedAt));
     totals.set(date, (totals.get(date) ?? 0) + log.hydrationMl);
   }
-  const cursor = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  if ((totals.get(getLocalDateKey(cursor)) ?? 0) < dailyGoalMl) {
+  const cursor = new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate(),
+  );
+  if (
+    (totals.get(getLocalDateKey(cursor)) ?? 0) <
+    (goals[getLocalDateKey(cursor)] ?? dailyGoalMl)
+  ) {
     cursor.setDate(cursor.getDate() - 1);
   }
 
   let streak = 0;
-  while ((totals.get(getLocalDateKey(cursor)) ?? 0) >= dailyGoalMl) {
+  while (
+    (totals.get(getLocalDateKey(cursor)) ?? 0) >=
+    (goals[getLocalDateKey(cursor)] ?? dailyGoalMl)
+  ) {
     streak += 1;
     cursor.setDate(cursor.getDate() - 1);
   }
@@ -118,14 +141,23 @@ function parseTime(value: string): number {
 }
 
 export function validateReminderSettings(settings: ReminderSettings): void {
-  if (!Number.isInteger(settings.intervalMinutes) || settings.intervalMinutes < 5 || settings.intervalMinutes > 1440) {
-    throw new RangeError('Reminder interval must be an integer between 5 and 1440 minutes.');
+  if (
+    !Number.isInteger(settings.intervalMinutes) ||
+    settings.intervalMinutes < 5 ||
+    settings.intervalMinutes > 1440
+  ) {
+    throw new RangeError(
+      'Reminder interval must be an integer between 5 and 1440 minutes.',
+    );
   }
   parseTime(settings.quietHoursStart);
   parseTime(settings.quietHoursEnd);
 }
 
-export function isWithinQuietHours(settings: ReminderSettings, date: Date = new Date()): boolean {
+export function isWithinQuietHours(
+  settings: ReminderSettings,
+  date: Date = new Date(),
+): boolean {
   if (!settings.quietHoursEnabled) {
     return false;
   }
@@ -135,12 +167,21 @@ export function isWithinQuietHours(settings: ReminderSettings, date: Date = new 
     return false;
   }
   const current = date.getHours() * 60 + date.getMinutes();
-  return start < end ? current >= start && current < end : current >= start || current < end;
+  return start < end
+    ? current >= start && current < end
+    : current >= start || current < end;
 }
 
-export function getFirstReminderTomorrow(settings: ReminderSettings, from: Date = new Date()): Date {
+export function getFirstReminderTomorrow(
+  settings: ReminderSettings,
+  from: Date = new Date(),
+): Date {
   validateReminderSettings(settings);
-  const candidate = new Date(from.getFullYear(), from.getMonth(), from.getDate() + 1);
+  const candidate = new Date(
+    from.getFullYear(),
+    from.getMonth(),
+    from.getDate() + 1,
+  );
   candidate.setMinutes(candidate.getMinutes() + settings.intervalMinutes);
   const attempts = Math.ceil((48 * 60) / settings.intervalMinutes);
   for (let attempt = 0; attempt < attempts; attempt += 1) {

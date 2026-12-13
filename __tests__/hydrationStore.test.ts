@@ -1,4 +1,7 @@
-import { DEFAULT_REMINDER_SETTINGS, useHydrationStore } from '../src/store/hydrationStore';
+import {
+  DEFAULT_REMINDER_SETTINGS,
+  useHydrationStore,
+} from '../src/store/hydrationStore';
 import { getLocalDateKey } from '../src/store/hydrationMath';
 
 jest.mock('react-native-mmkv', () => ({
@@ -11,6 +14,7 @@ jest.mock('react-native-mmkv', () => ({
 
 describe('hydration store', () => {
   beforeEach(() => {
+    useHydrationStore.getState().resetAllData();
     useHydrationStore.setState({
       dailyGoalMl: 3000,
       logs: [],
@@ -49,7 +53,9 @@ describe('hydration store', () => {
     expect(useHydrationStore.getState().undoLastLog()).toEqual(saved);
     expect(useHydrationStore.getState().logs).toHaveLength(0);
 
-    const removableId = useHydrationStore.getState().addDrink('Coffee', 200, timestamp);
+    const removableId = useHydrationStore
+      .getState()
+      .addDrink('Coffee', 200, timestamp);
     useHydrationStore.getState().deleteLog(removableId);
     expect(useHydrationStore.getState().logs).toHaveLength(0);
   });
@@ -65,13 +71,17 @@ describe('hydration store', () => {
     useHydrationStore.getState().importDrink(imported);
     useHydrationStore.getState().importDrink(imported);
 
-    expect(useHydrationStore.getState().logs).toEqual([{ ...imported, hydrationMl: 275 }]);
+    expect(useHydrationStore.getState().logs).toEqual([
+      { ...imported, hydrationMl: 275 },
+    ]);
   });
 
   it('updates goals, reminder intervals, theme, and exposes 30-day history and streaks', () => {
     const today = new Date(2026, 11, 12, 12);
     useHydrationStore.getState().setDailyGoal(500);
-    useHydrationStore.getState().setReminderSettings({ intervalMinutes: 45, quietHoursEnabled: false });
+    useHydrationStore
+      .getState()
+      .setReminderSettings({ intervalMinutes: 45, quietHoursEnabled: false });
     useHydrationStore.getState().setTheme('dark');
     useHydrationStore.getState().addDrink('Water', 500, today);
     const state = useHydrationStore.getState();
@@ -85,7 +95,9 @@ describe('hydration store', () => {
   });
 
   it('rejects an invalid daily target and safely undoes an empty log', () => {
-    expect(() => useHydrationStore.getState().setDailyGoal(-50)).toThrow(RangeError);
+    expect(() => useHydrationStore.getState().setDailyGoal(-50)).toThrow(
+      RangeError,
+    );
     expect(useHydrationStore.getState().undoLastLog()).toBeUndefined();
   });
 
@@ -98,7 +110,9 @@ describe('hydration store', () => {
     expect(useHydrationStore.getState().getTodayIntake(yesterday)).toBe(250);
     expect(useHydrationStore.getState().getTodayIntake(afterMidnight)).toBe(0);
     expect(useHydrationStore.getState().refreshDay(afterMidnight)).toBe(true);
-    expect(useHydrationStore.getState().dayKey).toBe(getLocalDateKey(afterMidnight));
+    expect(useHydrationStore.getState().dayKey).toBe(
+      getLocalDateKey(afterMidnight),
+    );
     expect(useHydrationStore.getState().logs).toHaveLength(1);
 
     useHydrationStore.getState().setDailyGoal(100);
@@ -114,8 +128,29 @@ describe('hydration store', () => {
         loggedAt: loggedAt.toISOString(),
       };
     });
-    useHydrationStore.setState({ logs: streakLogs, earnedMilestones: [] });
-    expect(useHydrationStore.getState().refreshDay(new Date(2026, 11, 12, 13))).toBe(true);
+    useHydrationStore.setState({
+      logs: streakLogs,
+      goals: {},
+      earnedMilestones: [],
+    });
+    expect(
+      useHydrationStore.getState().refreshDay(new Date(2026, 11, 12, 13)),
+    ).toBe(true);
     expect(useHydrationStore.getState().earnedMilestones).toEqual([30]);
+  });
+});
+
+it('applies each boost once and clears both on rollover', () => {
+  const s = useHydrationStore.getState();
+  s.resetAllData();
+  s.boost('heatBoost');
+  s.boost('heatBoost');
+  s.boost('workoutBoost');
+  expect(useHydrationStore.getState().dailyGoalMl).toBe(3900);
+  s.refreshDay(new Date(Date.now() + 86400000));
+  expect(useHydrationStore.getState()).toMatchObject({
+    dailyGoalMl: 3000,
+    workoutBoost: false,
+    heatBoost: false,
   });
 });

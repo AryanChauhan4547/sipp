@@ -70,7 +70,7 @@ export function refreshHydrationNotifications(): Promise<void> {
       const notificationSettings = await notifee.getNotificationSettings();
       const notificationsAllowed = notificationSettings.authorizationStatus === AuthorizationStatus.AUTHORIZED ||
         notificationSettings.authorizationStatus === AuthorizationStatus.PROVISIONAL;
-      if (!notificationsAllowed) {
+      if (!notificationsAllowed || !state.onboardingCompleted) {
         await notifee.cancelNotification(PROGRESS_NOTIFICATION_ID);
         await cancelDisplayedReminders();
         return;
@@ -246,9 +246,16 @@ notifee.onBackgroundEvent(async ({ type, detail }) => {
 });
 
 export function subscribeToHydrationNotificationUpdates(): () => void {
-  void refreshHydrationNotifications();
-  return useHydrationStore.subscribe(() => {
-    void refreshHydrationNotifications();
+  void refreshHydrationNotifications().catch(()=>{});
+  return useHydrationStore.subscribe((s,prev) => {
+    if(s.reminders===prev.reminders&&s.dailyGoalMl===prev.dailyGoalMl&&s.dayKey===prev.dayKey){
+      if(s.logs===prev.logs)return
+      if(!s.smartResetOnLog&&s.logs.length>prev.logs.length&&s.getTodayIntake()<s.dailyGoalMl){
+        void updateProgressNotification(s.getTodayIntake(),s.dailyGoalMl).catch(()=>{})
+        return
+      }
+    }
+    void refreshHydrationNotifications().catch(()=>{});
   });
 }
 

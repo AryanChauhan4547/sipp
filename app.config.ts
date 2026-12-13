@@ -12,7 +12,7 @@ const config: ExpoConfig = {
   icon: './assets/icon.png',
   ios: {
     bundleIdentifier: 'com.sipp.hydration',
-    supportsTablet: true,
+    supportsTablet: false,
     entitlements: {
       'com.apple.security.application-groups': ['group.com.sipp.hydration'],
     },
@@ -39,6 +39,8 @@ const config: ExpoConfig = {
     ],
   },
   plugins: [
+    'expo-sharing',
+    ['expo-audio',{microphonePermission:false,recordAudioAndroid:false,enableBackgroundPlayback:false}],
     'expo-dev-client',
     'expo-router',
     '@bacons/apple-targets',

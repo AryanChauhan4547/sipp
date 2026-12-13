@@ -1,6 +1,11 @@
+import { defaults, type Preferences } from './smart';
 import { createMMKV } from 'react-native-mmkv';
 import { create } from 'zustand';
-import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
+import {
+  createJSONStorage,
+  persist,
+  type StateStorage,
+} from 'zustand/middleware';
 import {
   aggregateHistory,
   calculateHydration,
@@ -26,7 +31,10 @@ const mmkvStorage: StateStorage = {
   },
 };
 
-export interface HydrationState {
+export interface HydrationState extends Preferences {
+  configure: (settings: Partial<Preferences>) => void;
+  resetAllData: () => void;
+  boost: (key: 'heatBoost' | 'workoutBoost') => void;
   dailyGoalMl: number;
   logs: HydrationLog[];
   dayKey: string;
@@ -59,6 +67,30 @@ export const DEFAULT_REMINDER_SETTINGS: ReminderSettings = {
 export const useHydrationStore = create<HydrationState>()(
   persist(
     (set, get) => ({
+      ...defaults,
+      configure: (settings) => set(settings),
+      resetAllData: () =>
+        set({
+          ...defaults,
+          dailyGoalMl: 3000,
+          logs: [],
+          earnedMilestones: [],
+          theme: 'system',
+          dayKey: getLocalDateKey(new Date()),
+          reminders: { ...DEFAULT_REMINDER_SETTINGS, enabled: false },
+        }),
+      boost: (key) => {
+        get().refreshDay();
+        const state = get();
+        if (state[key]) return;
+        const dailyGoalMl =
+          state.dailyGoalMl + (key === 'heatBoost' ? 400 : 500);
+        set({
+          [key]: true,
+          dailyGoalMl,
+          goals: { ...state.goals, [state.dayKey]: dailyGoalMl },
+        });
+      },
       dailyGoalMl: 3000,
       logs: [],
       dayKey: getLocalDateKey(new Date()),
@@ -73,14 +105,29 @@ export const useHydrationStore = create<HydrationState>()(
           state.dailyGoalMl,
           state.earnedMilestones,
           date,
+          state.goals,
         );
-        const rewardsChanged = earnedMilestones.length !== state.earnedMilestones.length
-          || earnedMilestones.some((milestone, index) => milestone !== state.earnedMilestones[index]);
+        const rewardsChanged =
+          earnedMilestones.length !== state.earnedMilestones.length ||
+          earnedMilestones.some(
+            (milestone, index) => milestone !== state.earnedMilestones[index],
+          );
         if (state.dayKey === dayKey && !rewardsChanged) return false;
-        set({ dayKey, earnedMilestones });
+        set({
+          dayKey,
+          earnedMilestones,
+          ...(state.dayKey !== dayKey
+            ? {
+                heatBoost: false,
+                workoutBoost: false,
+                dailyGoalMl: state.baseGoal,
+              }
+            : {}),
+        });
         return true;
       },
       addDrink: (drinkType, amountMl, loggedAt = new Date()) => {
+        get().refreshDay();
         const log: HydrationLog = {
           id: createLogId(),
           drinkType,
@@ -92,48 +139,72 @@ export const useHydrationStore = create<HydrationState>()(
           const logs = [...state.logs, log];
           return {
             logs,
+            goals: {
+              ...state.goals,
+              [getLocalDateKey(loggedAt)]:
+                state.goals[getLocalDateKey(loggedAt)] ?? state.dailyGoalMl,
+            },
             dayKey: getLocalDateKey(new Date()),
             earnedMilestones: addCompletedStreakMilestones(
               logs,
               state.dailyGoalMl,
               state.earnedMilestones,
               loggedAt,
+              state.goals,
             ),
           };
         });
         return log.id;
       },
       importDrink: (incomingLog) => {
-        if (!incomingLog.id.trim() || !Number.isFinite(Date.parse(incomingLog.loggedAt))) {
-          throw new RangeError('Imported hydration log requires an id and valid timestamp.');
+        get().refreshDay();
+        if (
+          !incomingLog.id.trim() ||
+          !Number.isFinite(Date.parse(incomingLog.loggedAt))
+        ) {
+          throw new RangeError(
+            'Imported hydration log requires an id and valid timestamp.',
+          );
         }
         if (!(incomingLog.drinkType in DRINK_TYPES)) {
-          throw new RangeError('Imported hydration log has an unsupported drink type.');
+          throw new RangeError(
+            'Imported hydration log has an unsupported drink type.',
+          );
         }
         const amountMl = Math.round(incomingLog.amountMl);
         const hydrationMl = calculateHydration(amountMl, incomingLog.drinkType);
         const loggedAt = new Date(incomingLog.loggedAt);
         set((state) => {
           if (state.logs.some((log) => log.id === incomingLog.id)) return state;
-          const logs = [...state.logs, {
-            ...incomingLog,
-            amountMl,
-            hydrationMl,
-            loggedAt: loggedAt.toISOString(),
-          }];
+          const logs = [
+            ...state.logs,
+            {
+              ...incomingLog,
+              amountMl,
+              hydrationMl,
+              loggedAt: loggedAt.toISOString(),
+            },
+          ];
           return {
             logs,
+            goals: {
+              ...state.goals,
+              [getLocalDateKey(loggedAt)]:
+                state.goals[getLocalDateKey(loggedAt)] ?? state.dailyGoalMl,
+            },
             dayKey: getLocalDateKey(new Date()),
             earnedMilestones: addCompletedStreakMilestones(
               logs,
               state.dailyGoalMl,
               state.earnedMilestones,
               loggedAt,
+              state.goals,
             ),
           };
         });
       },
-      deleteLog: (id) => set((state) => ({ logs: state.logs.filter((log) => log.id !== id) })),
+      deleteLog: (id) =>
+        set((state) => ({ logs: state.logs.filter((log) => log.id !== id) })),
       undoLastLog: () => {
         const logs = get().logs;
         const latest = logs.at(-1);
@@ -145,9 +216,21 @@ export const useHydrationStore = create<HydrationState>()(
       },
       setDailyGoal: (goalMl) => {
         if (!Number.isFinite(goalMl) || goalMl <= 0) {
-          throw new RangeError('Daily hydration goal must be a positive finite number.');
+          throw new RangeError(
+            'Daily hydration goal must be a positive finite number.',
+          );
         }
-        set({ dailyGoalMl: Math.round(goalMl) });
+        const state = get(),
+          baseGoal = Math.round(goalMl);
+        const dailyGoalMl =
+          baseGoal +
+          (state.workoutBoost ? 500 : 0) +
+          (state.heatBoost ? 400 : 0);
+        set({
+          baseGoal,
+          dailyGoalMl,
+          goals: { ...state.goals, [state.dayKey]: dailyGoalMl },
+        });
       },
       setReminderSettings: (settings) =>
         set((state) => {
@@ -157,12 +240,18 @@ export const useHydrationStore = create<HydrationState>()(
         }),
       setTheme: (theme) => set({ theme }),
       getTodayIntake: (date = new Date()) => getDailyIntake(get().logs, date),
-      getStreak: (date = new Date()) => calculateStreak(get().logs, get().dailyGoalMl, date),
+      getStreak: (date = new Date()) =>
+        calculateStreak(get().logs, get().baseGoal, date, get().goals),
       getHistory: (endDate = new Date()) =>
         aggregateHistory(get().logs, get().dailyGoalMl, endDate, 30),
       shouldSendReminder: (date = new Date()) => {
         const state = get();
-        return shouldSendReminder(state.reminders, getDailyIntake(state.logs, date), state.dailyGoalMl, date);
+        return shouldSendReminder(
+          state.reminders,
+          getDailyIntake(state.logs, date),
+          state.dailyGoalMl,
+          date,
+        );
       },
     }),
     {
@@ -174,14 +263,23 @@ export const useHydrationStore = create<HydrationState>()(
         return {
           ...current,
           ...saved,
+          baseGoal: saved?.baseGoal ?? saved?.dailyGoalMl ?? 3000,
+          onboardingCompleted:
+            saved?.onboardingCompleted ?? Boolean(saved?.logs?.length),
           reminders: {
             ...current.reminders,
             ...saved?.reminders,
-            autoPauseAtGoal: saved?.reminders?.autoPauseAtGoal ?? current.reminders.autoPauseAtGoal,
+            autoPauseAtGoal:
+              saved?.reminders?.autoPauseAtGoal ??
+              current.reminders.autoPauseAtGoal,
           },
         };
       },
       partialize: (state) => ({
+        ...Object.fromEntries(
+          Object.keys(defaults).map((k) => [k, state[k as keyof Preferences]]),
+        ),
+        dayKey: state.dayKey,
         dailyGoalMl: state.dailyGoalMl,
         logs: state.logs,
         earnedMilestones: state.earnedMilestones,
@@ -199,11 +297,18 @@ function addCompletedStreakMilestones(
   dailyGoalMl: number,
   earnedMilestones: readonly number[],
   date: Date,
+  goals: Record<string, number>,
 ): number[] {
-  const completedStreak = calculateStreak(logs, dailyGoalMl, date);
-  const highestMilestone = Math.floor(completedStreak / STREAK_REWARD_INTERVAL_DAYS) * STREAK_REWARD_INTERVAL_DAYS;
+  const completedStreak = calculateStreak(logs, dailyGoalMl, date, goals);
+  const highestMilestone =
+    Math.floor(completedStreak / STREAK_REWARD_INTERVAL_DAYS) *
+    STREAK_REWARD_INTERVAL_DAYS;
   const milestones = new Set(earnedMilestones);
-  for (let milestone = STREAK_REWARD_INTERVAL_DAYS; milestone <= highestMilestone; milestone += STREAK_REWARD_INTERVAL_DAYS) {
+  for (
+    let milestone = STREAK_REWARD_INTERVAL_DAYS;
+    milestone <= highestMilestone;
+    milestone += STREAK_REWARD_INTERVAL_DAYS
+  ) {
     milestones.add(milestone);
   }
   return [...milestones].sort((left, right) => left - right);
