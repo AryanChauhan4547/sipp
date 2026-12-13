@@ -52,7 +52,7 @@ jobs:
         run: sdkmanager --install 'platforms;android-37.0' 'build-tools;37.0.0' 'ndk;27.1.12297006'
 
       - name: Build standalone APK
-        run: ./gradlew --no-daemon --stacktrace :app:assembleRelease
+        run: ./gradlew --no-daemon --max-workers=2 -PreactNativeArchitectures=arm64-v8a --stacktrace :app:assembleRelease
         working-directory: android
 
       - name: Name APK for device testing
@@ -79,7 +79,7 @@ jobs:
           APK_PATH: Sipp-Android-${{ github.run_number }}.apk
           RELEASE_TAG: android-test-${{ github.run_number }}
         run: |
-          title="Sipp Android test build #${GITHUB_RUN_NUMBER}"
+          title="Sipp Android ARM64 test build #${GITHUB_RUN_NUMBER}"
           notes="Debug-signed APK for sideload testing on Android phones. This is a test build, not a Play Store release.\n\nSource commit: ${GITHUB_SHA}"
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" "$APK_PATH" "$APK_PATH.sha256" --repo "$GITHUB_REPOSITORY" --clobber
