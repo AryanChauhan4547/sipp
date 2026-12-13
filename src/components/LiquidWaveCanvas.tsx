@@ -117,7 +117,7 @@ export function LiquidWaveCanvas({
       a = (t - party.value) / 1000;
     const ripple =
       age < 2
-        ? Math.sin(dx * 0.071 - age * 14) *
+        ? Math.sin(dx * 0.071 - age * 12) *
           12 *
           Math.exp(-age * 2 - Math.abs(dx - age * 170) / 95)
         : 0;
@@ -129,13 +129,13 @@ export function LiquidWaveCanvas({
       slope * (px - w * 0.5) +
       scale *
         (Math.sin(
-          (px * 6.3) / w + 0.46 * Math.sin(t * 0.0014) + (back ? 1.6 : 0),
+          (px * 6.3) / w + 0.64 * Math.sin(t * 0.0016) + (back ? 1.6 : 0),
         ) *
           22 +
           Math.sin((px * 11) / w - t * 0.001) * 4 +
           (back ? -8 : 0) +
           ripple -
-          (a < 1 ? 36 * Math.sin(a * Math.PI) : 0))
+          (a < 1 ? 20 * Math.sin(a * Math.PI) : 0))
     );
   }
   const y = useDerivedValue(

@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
-import { View, Pressable, AppState } from 'react-native';
+import { useLocalSearchParams, router } from 'expo-router';
+import { View, Pressable, AppState, Linking, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAudioPlayer } from 'expo-audio';
 import * as H from 'expo-haptics';
@@ -32,12 +33,34 @@ export function HomeScreen() {
     t = useSippTheme(),
     insets = useSafeAreaInsets();
   const [{ width: w, height: h }, layout] = useState({ width: 0, height: 0 });
-  const [drink, choose] = useState<DrinkType>('Water'),
+  const { customLog } = useLocalSearchParams<{ customLog?: string }>();
+  const drink = 'Water',
     [ml, setMl] = useState(250),
-    [sheet, open] = useState(''),
+    [localSheet, open] = useState(''),
     [undo, toast] = useState(''),
     [dismiss, hide] = useState(''),
     [now, tick] = useState(new Date());
+  // A widget can start React before Android creates the first activity.
+  // Recheck its launch URL once after mount if the router timed out.
+  const initialRequest = useRef(customLog);
+  useEffect(() => {
+    if (Platform.OS !== 'android' || initialRequest.current === '1') return;
+    let mounted = true;
+    void Linking.getInitialURL()
+      .then((url) => {
+        if (mounted && url === 'sipp://custom-log')
+          router.setParams({ customLog: '1' });
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
+  const sheet = customLog === '1' ? 'Custom' : localSheet;
+  function closeSheet() {
+    open('');
+    if (customLog === '1') router.setParams({ customLog: undefined });
+  }
   const player = useAudioPlayer(require('../../assets/drop.wav'));
   const {
     mix,
@@ -82,9 +105,8 @@ export function HomeScreen() {
   }, [undo]);
   function add(amount: number, type: DrinkType = drink) {
     if (!amount || net >= goal) return;
-    choose(type);
     toast(s.addDrink(type, amount));
-    open('');
+    closeSheet();
     if (s.hapticsEnabled)
       void H.impactAsync(H.ImpactFeedbackStyle.Medium).catch(() => {});
     if (s.soundEnabled)
@@ -374,17 +396,17 @@ export function HomeScreen() {
           </View>
         </>
       )}
-      {sheet === 'Drink' ? (
+      {sheet === 'Drink' || sheet === 'Custom' ? (
         <DrinkSheet
-          initial={drink}
-          volume={ml}
+          key={sheet}
+          custom={sheet === 'Custom'}
           atGoal={net >= goal}
-          close={() => open('')}
+          close={closeSheet}
           log={add}
         />
       ) : (
         !!sheet && (
-          <Sheet title={sheet} close={() => open('')}>
+          <Sheet title={sheet} close={closeSheet}>
             <Text>
               {rawMl} ml consumed · {net} ml net ·{' '}
               {net < pace ? pace - net + ' ml behind' : status}

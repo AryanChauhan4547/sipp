@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View, useWindowDimensions } from 'react-native';
+import { View, TextInput, useWindowDimensions } from 'react-native';
 import { DRINK_CATALOG, drinks, matte } from '../theme/tokens';
 import { useSippTheme } from '../theme/colors';
 import { calculateHydration, type DrinkType } from '../store/hydrationMath';
@@ -39,14 +39,12 @@ export function Boosts() {
 }
 
 export function DrinkSheet({
-  initial,
-  volume,
+  custom,
   close,
   log,
   atGoal,
 }: {
-  initial: DrinkType;
-  volume: number;
+  custom: boolean;
   close: () => void;
   log: (ml: number, type: DrinkType) => void;
   atGoal: boolean;
@@ -55,15 +53,21 @@ export function DrinkSheet({
     t = useSippTheme();
   const { width, fontScale } = useWindowDimensions();
   const compact = width < 370;
-  const [drink, choose] = useState(initial),
+  const [drink, choose] = useState<DrinkType>('Water'),
     [editing, edit] = useState(false);
   const [selected, setSelected] = useState<Vessel>();
-  const defaultMl = drink === 'soft_drink' ? 330 : volume;
+  const [amount, setAmount] = useState('');
+  const defaultMl = drink === 'soft_drink' ? 330 : 250;
+  const entered = custom && amount !== '';
+  const valid =
+    !custom ||
+    (/^\d{1,4}$/.test(amount) && +amount >= 1 && +amount <= 3000) ||
+    (!entered && !!selected);
   const active =
     selected && vessels.includes(selected)
       ? selected
       : vessels.find((v) => v.ml === defaultMl);
-  const ml = active?.ml ?? defaultMl;
+  const ml = entered && valid ? Number(amount) : (active?.ml ?? defaultMl);
   const catalog = DRINK_CATALOG[drink],
     warning = nutrition(drink, ml).sugarG > 30;
   const ordered =
@@ -73,10 +77,18 @@ export function DrinkSheet({
         )
       : vessels;
   if (editing)
-    return <VesselEditor close={() => edit(false)} saved={setSelected} />;
+    return (
+      <VesselEditor
+        close={() => edit(false)}
+        saved={(v) => {
+          setAmount('');
+          setSelected(v);
+        }}
+      />
+    );
   return (
     <Sheet
-      title="Drink"
+      title={custom ? 'Custom drink' : 'Drink'}
       close={close}
       footer={
         <View style={row}>
@@ -84,14 +96,42 @@ export function DrinkSheet({
             primary
             plus={!atGoal}
             label={
-              atGoal ? 'Goal reached' : 'Log ' + ml + ' ml ' + catalog.label
+              atGoal
+                ? 'Goal reached'
+                : !valid
+                  ? 'Enter 1–3,000 ml'
+                  : 'Log ' + ml + ' ml ' + catalog.label
             }
-            disabled={atGoal}
+            disabled={atGoal || !valid}
             onPress={() => log(ml, drink)}
           />
         </View>
       }
     >
+      {custom && (
+        <TextInput
+          accessibilityLabel="Custom amount in ml"
+          placeholder="Amount in ml · 1–3,000"
+          placeholderTextColor={t.inkMuted}
+          autoFocus
+          keyboardType="number-pad"
+          value={amount}
+          maxLength={4}
+          onChangeText={(v) => {
+            setSelected(undefined);
+            setAmount(v);
+          }}
+          style={{
+            color: t.ink,
+            backgroundColor: t.background,
+            borderColor: t.accent,
+            borderWidth: 1,
+            padding: 12,
+            borderRadius: 12,
+            fontSize: 18,
+          }}
+        />
+      )}
       <View
         style={{
           flexDirection: 'row',
@@ -112,7 +152,7 @@ export function DrinkSheet({
                 label={d.label + ' ' + d.factor.toFixed(1) + 'x'}
                 active={on}
                 action={() => {
-                  if (on) return;
+                  setSelected(undefined);
                   tick();
                   choose(type);
                 }}
@@ -175,29 +215,31 @@ export function DrinkSheet({
           );
         })}
       </View>
-      <View
-        style={{
-          borderRadius: 10,
-          backgroundColor: warning ? matte.action[0] : catalog.badge,
-          paddingHorizontal: 9,
-          paddingVertical: 10,
-        }}
-      >
-        <Text
-          accessibilityLiveRegion="polite"
+      {valid && (
+        <View
           style={{
-            fontSize: drink === 'soft_drink' && !compact ? 11 : 12,
-            letterSpacing: drink === 'soft_drink' && !compact ? -0.18 : 0,
-            lineHeight: 17,
-            fontWeight: '500',
-            color: warning ? matte.action[1] : matte.slate,
+            borderRadius: 10,
+            backgroundColor: warning ? matte.action[0] : catalog.badge,
+            paddingHorizontal: 9,
+            paddingVertical: 10,
           }}
         >
-          {catalog.label} · {ml} ml → Net {calculateHydration(ml, drink)} ml
-          {drink === 'soft_drink' && width / fontScale < 375 ? '\n' : ' · '}
-          {highlight(drink, ml, true)}
-        </Text>
-      </View>
+          <Text
+            accessibilityLiveRegion="polite"
+            style={{
+              fontSize: drink === 'soft_drink' && !compact ? 11 : 12,
+              letterSpacing: drink === 'soft_drink' && !compact ? -0.18 : 0,
+              lineHeight: 17,
+              fontWeight: '500',
+              color: warning ? matte.action[1] : matte.slate,
+            }}
+          >
+            {catalog.label} · {ml} ml → Net {calculateHydration(ml, drink)} ml
+            {drink === 'soft_drink' && width / fontScale < 375 ? '\n' : ' · '}
+            {highlight(drink, ml, true)}
+          </Text>
+        </View>
+      )}
       <View style={{ ...row, gap: 6 }}>
         <Text
           style={{ flex: 1, fontWeight: '600', fontSize: compact ? 13 : 15 }}
@@ -221,19 +263,26 @@ export function DrinkSheet({
         {ordered.map((v, i) => (
           <Choice
             key={i}
-            active={v === active}
+            active={!entered && v === active}
             action={() => {
               tick();
+              setAmount('');
               setSelected(v);
             }}
             style={{
               borderRadius: 12,
               paddingHorizontal: 10,
               minHeight: 54,
-              ...(v === active ? { borderColor: t.ink, borderWidth: 1.5 } : {}),
+              ...(!entered && v === active
+                ? { borderColor: t.ink, borderWidth: 1.5 }
+                : {}),
             }}
           >
-            <VesselIcon icon={v.icon} active={v === active} size={30} />
+            <VesselIcon
+              icon={v.icon}
+              active={!entered && v === active}
+              size={30}
+            />
             <View style={{ gap: 2 }}>
               <Text style={{ fontWeight: '600', fontSize: 13 }}>{v.label}</Text>
               <Text style={{ fontSize: 12, color: t.inkMuted }}>

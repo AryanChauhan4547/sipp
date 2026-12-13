@@ -76,11 +76,11 @@ export function DropletMascot({
       translateY:
         y.value +
         3 * Math.sin(time.value * 0.004 * (thirsty.value ? 0.7 : 1)) -
-        goal.value * 12 * Math.abs(Math.sin(time.value * 0.005)),
+        goal.value * 4 * (1 - Math.cos(time.value * 0.004)),
     },
     { rotate: angle.value },
-    { scaleX: scale * (1 + 0.18 * squish.value) },
-    { scaleY: scale * (1 - 0.16 * squish.value) },
+    { scaleX: scale * (1 + 0.09 * squish.value) },
+    { scaleY: scale * (1 - 0.08 * squish.value) },
   ]);
   const orbit = useDerivedValue(() => [
     { translateY: -55 },
