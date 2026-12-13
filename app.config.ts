@@ -11,6 +11,7 @@ const config: ExpoConfig = {
   primaryColor: '#1C9B83',
   icon: './assets/icon.png',
   ios: {
+    appleTeamId: process.env.APPLE_TEAM_ID,
     bundleIdentifier: 'com.sipp.hydration',
     supportsTablet: false,
     privacyManifests: {

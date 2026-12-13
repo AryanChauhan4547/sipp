@@ -1,35 +1,58 @@
-# Sipp Runbook
+# Sipp release runbook
 
-## iOS Simulator
+Use the repository root and the committed npm lockfile. Native projects are generated. Save any local native changes before clean prebuild.
 
-```sh
-npx expo run:ios
-```
-
-For a fresh native tree, generate it first with `npx expo prebuild --platform ios`.
-
-## Android preview APK
-
-For device testing without an Expo account, each non-documentation push to `main` builds a debug-signed APK and attaches it to a private prerelease in the Sipp repository. Open **Releases**, select the newest `android-test-*` prerelease, and download `Sipp-Android-<run>.apk`. On the phone, open the downloaded APK and allow installation for the browser or file manager when Android asks. This build is for sideload testing, not a Play Store release.
-
-To build the same test APK locally when the Android SDK is installed:
+## Verification
 
 ```sh
 npm ci
-npx expo prebuild --platform android --clean --no-install
-cd android && ./gradlew --no-daemon :app:assembleRelease
+npx tsc --noEmit
+npm test
+npm run lint
+npx expo-doctor
+npx expo prebuild --clean
 ```
 
-The APK is written to `android/app/build/outputs/apk/release/app-release.apk`.
+Full iOS installation needs macOS, full Xcode with a simulator runtime and CocoaPods. For generation only use `npx expo prebuild --clean --no-install`.
 
-An EAS preview build remains available when Expo sign-in is set up:
+## iOS and Dynamic Island
+
+```sh
+xcrun simctl list devices available
+npx expo run:ios --device
+```
+
+Select an iPhone simulator with Dynamic Island and iOS 17 or later, such as iPhone 15 Pro. For the default simulator run `npx expo run:ios`. Use a native build with the widget extension embedded.
+
+1. Complete onboarding, allow notifications and enable Live Activities. Log a glass below goal. Background Sipp and inspect the compact and expanded Island and Lock Screen. Minimal presentation is system controlled.
+2. Add small and medium Sipp widgets. Check light and dark appearances. Tap +250 ml, reopen Sipp twice and verify exactly one new water entry per tap.
+3. Apply each boost and verify that the goal rises by 500 and 400 ml. Reach the goal and check that the activity ends while the widget retains the final total. Check rollover after midnight.
+4. Verify quiet hours, denied notification access and time-sensitive delivery on a physical phone. The iOS scheduler queues up to 48 alerts and refills on sync or interactive logging. Open Sipp to replenish an exhausted queue.
+
+## EAS setup
+
+```sh
+npx eas-cli@latest login
+npx eas-cli@latest whoami
+npx eas-cli@latest init
+npx eas-cli@latest project:info
+```
+
+Link the existing aryan4547s-team/sipp project. Before signing iOS, set APPLE_TEAM_ID to your real developer team ID. Register group.com.sipp.hydration on both com.sipp.hydration and com.sipp.hydration.liveactivity, enable Time Sensitive Notifications on the app and refresh provisioning profiles. Confirm both archived bundles contain PrivacyInfo.xcprivacy.
+
+## Standalone Android preview
 
 ```sh
 npx eas-cli@latest build -p android --profile preview
-npx eas-cli@latest build:download -p android
 ```
 
-The download command prompts you to select the completed Android build; choose the preview build to save its APK locally.
+Open the completed build link on Android and install the APK. No Metro server is required. Alternatively download the APK as Sipp.apk and use USB debugging:
+
+```sh
+adb install -r Sipp.apk
+```
+
+Check progress, +250 ml, Snooze 15m, optional alarm access and quiet hours with the screen locked.
 
 ## Store builds
 
@@ -38,4 +61,4 @@ npx eas-cli@latest build -p android --profile production
 npx eas-cli@latest build -p ios --profile production
 ```
 
-The production profile produces an Android `.aab` and iOS `.ipa`. Run `npx eas-cli@latest login` and `npx eas-cli@latest build:configure` once before the first cloud build. iOS signing also needs the Apple Developer Team ID set as `ios.appleTeamId` in `app.config.ts` and valid EAS signing credentials.
+Download the signed AAB and IPA from their build pages. Before submission publish docs/ and verify the privacy and support links in src/config/links.ts. Check store disclosures against the archived SDKs.

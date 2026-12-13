@@ -12,7 +12,10 @@ const withIosLiveActivity: ConfigPlugin = (config) => {
     inlineModules: {
       ...config.experiments?.inlineModules,
       watchedDirectories: ['src/native'],
-      xcodeProjectTargets: [config.name.replace(/[^A-Za-z0-9]/g, ''), 'AquaFlowLiveActivity'],
+      xcodeProjectTargets: [
+        config.name.replace(/[^A-Za-z0-9]/g, ''),
+        'AquaFlowLiveActivity',
+      ],
     },
   };
 
@@ -23,9 +26,15 @@ const withIosLiveActivity: ConfigPlugin = (config) => {
   });
 
   return withEntitlementsPlist(withLiveActivitiesEnabled, (modConfig) => {
-    const configuredGroups = modConfig.modResults['com.apple.security.application-groups'];
+    modConfig.modResults[
+      'com.apple.developer.usernotifications.time-sensitive'
+    ] = true;
+    const configuredGroups =
+      modConfig.modResults['com.apple.security.application-groups'];
     const groups = Array.isArray(configuredGroups)
-      ? configuredGroups.filter((group): group is string => typeof group === 'string')
+      ? configuredGroups.filter(
+          (group): group is string => typeof group === 'string',
+        )
       : [];
     if (!groups.includes(APP_GROUP_IDENTIFIER)) {
       groups.push(APP_GROUP_IDENTIFIER);

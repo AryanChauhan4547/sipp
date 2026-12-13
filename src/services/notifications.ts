@@ -246,6 +246,7 @@ export async function handleNotificationEvent(
   type: EventType,
   detail: { notification?: { id?: string }; pressAction?: { id?: string } },
 ): Promise<void> {
+  if (Platform.OS === 'ios') return;
   const current = useHydrationStore.getState();
   if (!current.onboardingCompleted) return;
   current.refreshDay();
@@ -290,6 +291,7 @@ export async function handleNotificationEvent(
 }
 
 export function subscribeToHydrationNotificationUpdates(): () => void {
+  if (Platform.OS === 'ios') return () => {};
   void refreshHydrationNotifications().catch(() => {});
   return useHydrationStore.subscribe((s, prev) => {
     if (

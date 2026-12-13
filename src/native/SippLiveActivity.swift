@@ -36,6 +36,18 @@ public final class SippLiveActivity: Module {
   public func definition() -> ModuleDefinition {
     Name("SippLiveActivity")
 
+    AsyncFunction("prepare") { (options: [String: Int]) async throws -> Double? in
+      let prefs = try HydrationSharedStore.defaults()
+      let preserve = ["interval", "sleep", "wake", "quiet", "enabled", "goal", "pause"].allSatisfy {
+        prefs.integer(forKey: $0) == options[$0]
+      } && prefs.string(forKey: self.snapshotDayKey) == Self.localDayKey(Date())
+      prefs.set(preserve, forKey: "preserve")
+      for (key, value) in options { prefs.set(value, forKey: key) }
+      let next = await HydrationSharedStore.schedule(prefs, current: options["current"] ?? 0,
+        goal: options["goal"] ?? 3000, manual: options["manual"] == 1)
+      return next.map { $0.timeIntervalSince1970 * 1000 }
+    }
+
     AsyncFunction("isAvailable") { () -> Bool in
       if #available(iOS 16.1, *) {
         return ActivityAuthorizationInfo().areActivitiesEnabled
@@ -68,22 +80,28 @@ public final class SippLiveActivity: Module {
       self.writeSnapshot(currentMl: currentMl, goalMl: goalMl, nextReminderEpochMs: nextReminderEpochMs)
       let activities = Activity<AquaFlowHydrationAttributes>.activities
       guard !activities.isEmpty else { return false }
+      var updated = false
       for activity in activities {
-        await activity.update(using: state)
+        if activity.attributes.dayKey != Self.localDayKey(Date()) {
+          await activity.end(using: state, dismissalPolicy: .immediate)
+        } else {
+          await activity.update(using: state)
+          updated = true
+        }
       }
-      return true
+      return updated
     }
 
     AsyncFunction("end") { () async in
       guard #available(iOS 16.1, *) else { return }
       for activity in Activity<AquaFlowHydrationAttributes>.activities {
-        await activity.end(dismissalPolicy: .immediate)
+        await activity.end(using: nil, dismissalPolicy: .immediate)
       }
     }
 
     Function("clearSharedData") {
       if let defaults = self.sharedDefaults() {
-        for key in [self.pendingLogsKey, self.currentIntakeKey, self.dailyGoalKey, self.nextReminderKey, self.snapshotDayKey] {
+        for key in [self.pendingLogsKey, self.currentIntakeKey, self.dailyGoalKey, self.nextReminderKey, self.snapshotDayKey, "baseGoal", "interval", "wake", "sleep", "pause", "enabled", "quiet", "smart", "current", "goal", "manual", "preserve"] {
           defaults.removeObject(forKey: key)
         }
         WidgetCenter.shared.reloadAllTimelines()

@@ -1,35 +1,52 @@
 import { AppState, Platform, type AppStateStatus } from 'react-native';
-import { liveActivityBridge, type LiveActivitySnapshot } from '../native/liveActivity';
+import {
+  liveActivityBridge,
+  type LiveActivitySnapshot,
+} from '../native/liveActivity';
 import { useHydrationStore } from '../store/hydrationStore';
-import { isWithinQuietHours } from '../store/hydrationMath';
 
 export function subscribeToLiveActivityUpdates(): () => void {
   if (Platform.OS !== 'ios') return () => undefined;
 
   let synchronization = Promise.resolve();
-  const enqueueSynchronization = (): void => {
+  const enqueueSynchronization = (manual = false): void => {
     synchronization = synchronization
-      .catch((error: unknown) => console.warn('AquaFlow Live Activity sync failed.', error))
+
       .then(async () => {
-        await importPendingHydrationLogs();
-        await synchronizeActivity();
-      });
+        if (!useHydrationStore.getState().onboardingCompleted) return;
+        if (importPendingHydrationLogs()) return;
+        await synchronizeActivity(manual);
+      })
+      .catch((error: unknown) =>
+        console.warn('Sipp Live Activity sync failed', error),
+      );
   };
 
-  const unsubscribeStore = useHydrationStore.subscribe((state, previousState) => {
-    if (
-      state.logs !== previousState.logs
-      || state.dayKey !== previousState.dayKey
-      || state.dailyGoalMl !== previousState.dailyGoalMl
-      || state.reminders !== previousState.reminders
-    ) {
-      enqueueSynchronization();
-    }
-  });
+  const unsubscribeStore = useHydrationStore.subscribe(
+    (state, previousState) => {
+      if (
+        state.logs !== previousState.logs ||
+        state.dayKey !== previousState.dayKey ||
+        state.dailyGoalMl !== previousState.dailyGoalMl ||
+        state.onboardingCompleted !== previousState.onboardingCompleted ||
+        state.smartResetOnLog !== previousState.smartResetOnLog ||
+        state.reminders !== previousState.reminders
+      ) {
+        const last = state.logs.at(-1);
+        enqueueSynchronization(
+          state.logs.length > previousState.logs.length &&
+            !last?.id.startsWith('app-intent-'),
+        );
+      }
+    },
+  );
 
-  const appStateSubscription = AppState.addEventListener('change', (state: AppStateStatus) => {
-    if (state === 'active') enqueueSynchronization();
-  });
+  const appStateSubscription = AppState.addEventListener(
+    'change',
+    (state: AppStateStatus) => {
+      if (state === 'active') enqueueSynchronization();
+    },
+  );
 
   enqueueSynchronization();
   return () => {
@@ -38,45 +55,47 @@ export function subscribeToLiveActivityUpdates(): () => void {
   };
 }
 
-async function synchronizeActivity(): Promise<void> {
+async function synchronizeActivity(manual: boolean): Promise<void> {
   const state = useHydrationStore.getState();
   const currentMl = state.getTodayIntake();
-  const nextReminderAt = findNextReminderAt(state.reminders, currentMl, state.dailyGoalMl);
+  const r = state.reminders;
+  const minutes = (value: string) =>
+    Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
+  const nextReminderEpochMs = await liveActivityBridge.prepare({
+    current: currentMl,
+    goal: state.dailyGoalMl,
+    baseGoal: state.baseGoal,
+    interval: r.intervalMinutes,
+    wake: minutes(r.quietHoursEnd),
+    sleep: minutes(r.quietHoursStart),
+    pause: Number(r.autoPauseAtGoal),
+    enabled: Number(r.enabled),
+    quiet: Number(r.quietHoursEnabled),
+    smart: Number(state.smartResetOnLog),
+    manual: Number(manual),
+  });
+  if (!useHydrationStore.getState().onboardingCompleted) {
+    liveActivityBridge.clearSharedData();
+    return;
+  }
   const snapshot: LiveActivitySnapshot = {
     currentMl,
     goalMl: state.dailyGoalMl,
-    nextReminderEpochMs: nextReminderAt?.getTime() ?? null,
+    nextReminderEpochMs,
   };
 
-  if (currentMl <= 0) {
+  const updated = await liveActivityBridge.update(snapshot);
+  if (currentMl <= 0 || currentMl >= state.dailyGoalMl) {
     await liveActivityBridge.end();
     return;
   }
 
-  const updated = await liveActivityBridge.update(snapshot);
   if (!updated) await liveActivityBridge.start(snapshot);
 }
 
-function findNextReminderAt(
-  reminders: ReturnType<typeof useHydrationStore.getState>['reminders'],
-  currentMl: number,
-  goalMl: number,
-  from = new Date(),
-): Date | undefined {
-  if (!reminders.enabled || (reminders.autoPauseAtGoal && currentMl >= goalMl)) return undefined;
-
-  const candidate = new Date(from);
-  const searchLimit = Math.ceil((48 * 60) / reminders.intervalMinutes);
-  for (let index = 0; index < searchLimit; index += 1) {
-    candidate.setMinutes(candidate.getMinutes() + reminders.intervalMinutes);
-    if (!isWithinQuietHours(reminders, candidate)) return candidate;
-  }
-  return undefined;
-}
-
-async function importPendingHydrationLogs(): Promise<void> {
+function importPendingHydrationLogs(): boolean {
   const pendingLogs = liveActivityBridge.getPendingLogs();
-  if (pendingLogs.length === 0) return;
+  if (pendingLogs.length === 0) return false;
 
   const store = useHydrationStore.getState();
   for (const pendingLog of pendingLogs) {
@@ -88,5 +107,8 @@ async function importPendingHydrationLogs(): Promise<void> {
       loggedAt: pendingLog.loggedAt,
     });
   }
-  liveActivityBridge.acknowledgePendingLogs(pendingLogs.map((entry) => entry.id));
+  liveActivityBridge.acknowledgePendingLogs(
+    pendingLogs.map((entry) => entry.id),
+  );
+  return store.logs !== useHydrationStore.getState().logs;
 }
