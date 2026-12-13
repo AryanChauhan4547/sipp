@@ -30,6 +30,13 @@
       "ios": {
         "distribution": "store"
       }
+    },
+    "simulator": {
+      "extends": "preview",
+      "ios": {
+        "simulator": true,
+        "buildConfiguration": "Release"
+      }
     }
   }
 }

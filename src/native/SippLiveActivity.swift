@@ -4,7 +4,7 @@ import WidgetKit
 import UserNotifications
 
 #if canImport(ExpoModulesCore)
-import ExpoModulesCore
+internal import ExpoModulesCore
 #endif
 
 struct DrinkSegment: Codable, Hashable {
@@ -47,13 +47,13 @@ struct SippActivityAttributes: ActivityAttributes {
 }
 
 #if canImport(ExpoModulesCore)
-public final class SippLiveActivity: Module {
+final class SippLiveActivity: Module {
   private let currentIntakeKey = "dailyIntakeMl"
   private let dailyGoalKey = "dailyGoalMl"
   private let nextReminderKey = "nextReminderEpochMs"
   private let snapshotDayKey = "hydrationDayKey"
 
-  public func definition() -> ModuleDefinition {
+  func definition() -> ModuleDefinition {
     Name("SippLiveActivity")
 
     AsyncFunction("prepare") { (options: [String: Int]) async throws -> Double? in

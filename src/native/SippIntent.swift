@@ -185,13 +185,11 @@ struct LogWaterIntent: LiveActivityIntent {
     let state = try HydrationSharedStore.appendWaterLog()
     let defaults = try HydrationSharedStore.defaults()
     defaults.set(true, forKey: "preserve")
-    if #available(iOS 16.1, *) {
-      for activity in Activity<SippActivityAttributes>.activities {
-        if state.currentMl >= state.goalMl || activity.attributes.dayKey != HydrationSharedStore.localDayKey() {
-          await activity.end(ActivityContent(state: state, staleDate: nil), dismissalPolicy: .immediate)
-        } else {
-          await activity.update(ActivityContent(state: state, staleDate: state.nextReminderAt))
-        }
+    for activity in Activity<SippActivityAttributes>.activities {
+      if state.currentMl >= state.goalMl || activity.attributes.dayKey != HydrationSharedStore.localDayKey() {
+        await activity.end(ActivityContent(state: state, staleDate: nil), dismissalPolicy: .immediate)
+      } else {
+        await activity.update(ActivityContent(state: state, staleDate: state.nextReminderAt))
       }
     }
     WidgetCenter.shared.reloadAllTimelines()
