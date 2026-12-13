@@ -5,7 +5,11 @@ import {
 } from '../services/backupFiles';
 import { restoredState, type HydrationBackup } from '../utils/hydrationBackup';
 import { version } from '../../package.json';
-import { isOffline } from '../utils/network';
+import {
+  isOffline,
+  observeNetworkLabel,
+  type NetworkLabel,
+} from '../utils/network';
 import { useState, useCallback, type ReactNode } from 'react';
 import {
   Alert,
@@ -348,6 +352,7 @@ export function SettingsScreen() {
     state = useHydrationStore(),
     r = state.reminders,
     top = useSafeAreaInsets().top;
+  const [network, setNetwork] = useState<NetworkLabel>('Unavailable');
   const [device, update] = useState(initial),
     [modal, show] = useState(''),
     [notice, setNotice] = useState(''),
@@ -382,11 +387,24 @@ export function SettingsScreen() {
   }, []);
   useFocusEffect(
     useCallback(() => {
-      void refresh();
-      const sub = AppState.addEventListener('change', (a) => {
-        if (a === 'active') void refresh();
-      });
-      return () => sub.remove();
+      let stop: (() => void) | undefined;
+      function visible(active: boolean) {
+        if (!active) {
+          stop?.();
+          stop = undefined;
+          return;
+        }
+        stop ??= observeNetworkLabel(setNetwork);
+        void refresh();
+      }
+      visible(!AppState.currentState || AppState.currentState === 'active');
+      const sub = AppState.addEventListener('change', (a) =>
+        visible(a === 'active'),
+      );
+      return () => {
+        sub.remove();
+        stop?.();
+      };
     }, [refresh]),
   );
   function perform(task: () => Promise<unknown>) {
@@ -469,6 +487,12 @@ export function SettingsScreen() {
     >
       <Header title="SETTINGS" />
       <Group name="DEVICE & PERMISSIONS">
+        <Item
+          title="Network Access"
+          icon="network"
+          value={network}
+          status={network === 'Unavailable' ? null : network !== 'Offline'}
+        />
         <Item
           title="Notifications"
           icon="bell"

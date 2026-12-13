@@ -64,6 +64,8 @@ export function Header({
   );
 }
 const icons = {
+  network:
+    'M2 8Q12 0 22 8M5 12Q12 6 19 12M8 16Q12 12 16 16M11 20a1 1 0 1 0 2 0a1 1 0 1 0-2 0',
   close: 'M5 5L19 19M19 5L5 19',
   check: 'M4 12L10 18L21 6',
   plus: 'M12 3V21M3 12H21',
