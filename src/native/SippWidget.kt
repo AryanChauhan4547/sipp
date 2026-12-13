@@ -2,6 +2,7 @@ package com.sipp.hydration.widget
 
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
+import android.content.Intent
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
@@ -14,8 +15,16 @@ class SippWidget : Module() {
       if (day.isNotEmpty()) prefs.putString("day", day).putInt("ml", intake).putInt("goal", goal)
       prefs.apply()
       val manager = AppWidgetManager.getInstance(context)
-      val ids = manager.getAppWidgetIds(ComponentName(context, SippHydrationWidgetProvider::class.java))
-      SippHydrationWidgetProvider().onUpdate(context, manager, ids)
+      // The provider belongs to :app, while inline modules compile inside :expo.
+      val provider = ComponentName(context, "com.sipp.hydration.widget.SippHydrationWidgetProvider")
+      val ids = manager.getAppWidgetIds(provider)
+      if (ids.isNotEmpty()) {
+        val update = Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
+          .setComponent(provider)
+          .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
+        context.sendBroadcast(update)
+      }
+      Unit
     }
   }
 }
