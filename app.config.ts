@@ -3,6 +3,8 @@ import type { ExpoConfig } from 'expo/config';
 const config: ExpoConfig = {
   name: 'Sipp',
   slug: 'sipp',
+  owner: 'aryan4547s-team',
+  extra: { eas: { projectId: '1f1ddb41-0bec-4bfe-8712-c064adba5148' } },
   version: '1.0.0',
   orientation: 'portrait',
   scheme: 'sipp',
@@ -79,8 +81,8 @@ const config: ExpoConfig = {
         dark: { backgroundColor: '#123431' },
       },
     ],
-    './plugins/withIosLiveActivity',
-    './plugins/withAndroidHydration',
+    './plugins/withIosLiveActivity.ts',
+    './plugins/withAndroidHydration.ts',
   ],
 };
 
