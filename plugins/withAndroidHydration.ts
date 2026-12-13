@@ -151,12 +151,35 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.RemoteViews
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import ${packageName}.R
 
 class SippHydrationWidgetProvider : AppWidgetProvider() {
   override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
     appWidgetIds.forEach { appWidgetId ->
       val views = RemoteViews(context.packageName, R.layout.sipp_hydration_widget)
+      val prefs = context.getSharedPreferences("sipp_widget", 0)
+      val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+      val current = if (today == prefs.getString("day", "")) prefs.getInt("ml", 0) else 0
+      val goal = prefs.getInt("goal", 3000).coerceAtLeast(1)
+      val bitmap = Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888)
+      val canvas = Canvas(bitmap)
+      val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 12f
+        strokeCap = Paint.Cap.ROUND
+        color = 0xff29433e.toInt()
+      }
+      canvas.drawCircle(64f,64f,55f,paint)
+      paint.color = 0xff61e7df.toInt()
+      canvas.drawArc(9f,9f,119f,119f,-90f,360f * current.coerceIn(0,goal) / goal,false,paint)
+      views.setImageViewBitmap(R.id.widget_ring, bitmap)
+      views.setTextViewText(R.id.widget_title, "Sipp · " + current + " / " + goal + " ml")
       val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)
         ?: return@forEach
       launchIntent.action = Intent.ACTION_VIEW
@@ -180,9 +203,10 @@ class SippHydrationWidgetProvider : AppWidgetProvider() {
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:gravity="center_vertical"
+    android:gravity="center"
     android:padding="14dp"
     android:background="#10211E">
+    <ImageView android:id="@+id/widget_ring" android:layout_width="44dp" android:layout_height="44dp" android:layout_gravity="center_horizontal" android:contentDescription="Daily hydration" />
     <TextView
         android:id="@+id/widget_title"
         android:layout_width="wrap_content"
@@ -205,10 +229,10 @@ class SippHydrationWidgetProvider : AppWidgetProvider() {
       const widgetInfo = `<?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="120dp"
-    android:minHeight="84dp"
+    android:minHeight="144dp"
     android:minResizeWidth="120dp"
-    android:minResizeHeight="84dp"
-    android:updatePeriodMillis="0"
+    android:minResizeHeight="144dp"
+    android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/sipp_hydration_widget"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen" />

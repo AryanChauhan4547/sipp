@@ -18,6 +18,7 @@ interface SippLiveActivityNativeModule {
   isAvailable(): Promise<boolean>;
   start(currentMl: number, goalMl: number, nextReminderEpochMs: number | null): Promise<string | null>;
   update(currentMl: number, goalMl: number, nextReminderEpochMs: number | null): Promise<boolean>;
+  clearSharedData(): void;
   end(): Promise<void>;
   getPendingHydrationLogs(): string;
   acknowledgePendingHydrationLogs(ids: string[]): void;
@@ -47,6 +48,7 @@ export const liveActivityBridge = {
     return nativeModule.update(snapshot.currentMl, snapshot.goalMl, snapshot.nextReminderEpochMs);
   },
 
+  clearSharedData:()=>nativeModule?.clearSharedData(),
   end: async (): Promise<void> => {
     if (nativeModule) await nativeModule.end();
   },

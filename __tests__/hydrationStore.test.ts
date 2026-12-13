@@ -1,4 +1,5 @@
 import {
+  registerResetCleanup,
   DEFAULT_REMINDER_SETTINGS,
   useHydrationStore,
 } from '../src/store/hydrationStore';
@@ -153,4 +154,30 @@ it('applies each boost once and clears both on rollover', () => {
     workoutBoost: false,
     heatBoost: false,
   });
+});
+
+it('resets the profile, boosts, rewards and logs and runs native cleanup', async () => {
+  const cleanup = jest.fn(async () => {});
+  registerResetCleanup(cleanup);
+  const state = useHydrationStore.getState();
+  useHydrationStore.setState({
+    onboardingCompleted: true,
+    earnedMilestones: [30],
+    soundEnabled: true,
+  });
+  state.addDrink('Water', 250);
+  state.boost('heatBoost');
+  await state.resetAllData();
+  expect(cleanup).toHaveBeenCalledTimes(1);
+  expect(useHydrationStore.getState()).toMatchObject({
+    onboardingCompleted: false,
+    dailyGoalMl: 3000,
+    logs: [],
+    earnedMilestones: [],
+    heatBoost: false,
+    workoutBoost: false,
+    goals: {},
+    soundEnabled: false,
+  });
+  expect(useHydrationStore.getState().getStreak()).toBe(0);
 });

@@ -13,13 +13,31 @@ const config: ExpoConfig = {
   ios: {
     bundleIdentifier: 'com.sipp.hydration',
     supportsTablet: false,
+    privacyManifests: {
+      NSPrivacyTracking: false,
+      NSPrivacyTrackingDomains: [],
+      NSPrivacyCollectedDataTypes: [],
+      NSPrivacyAccessedAPITypes: [
+        {
+          NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryUserDefaults',
+          NSPrivacyAccessedAPITypeReasons: ['CA92.1', '1C8F.1'],
+        },
+        {
+          NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryFileTimestamp',
+          NSPrivacyAccessedAPITypeReasons: ['C617.1'],
+        },
+      ],
+    },
     entitlements: {
       'com.apple.security.application-groups': ['group.com.sipp.hydration'],
     },
     infoPlist: {
-      NSHealthShareUsageDescription: 'Sipp can read hydration data when you enable health syncing.',
-      NSHealthUpdateUsageDescription: 'Sipp can write hydration logs to your health app when you enable syncing.',
-      NSMotionUsageDescription: 'Sipp uses gentle device motion to make the hydration water move with your phone.',
+      NSHealthShareUsageDescription:
+        'Sipp can read hydration data when you enable health syncing.',
+      NSHealthUpdateUsageDescription:
+        'Sipp can write hydration logs to your health app when you enable syncing.',
+      NSMotionUsageDescription:
+        'Sipp uses gentle device motion to make the hydration water move with your phone.',
     },
   },
   android: {
@@ -39,8 +57,16 @@ const config: ExpoConfig = {
     ],
   },
   plugins: [
+    'expo-asset',
     'expo-sharing',
-    ['expo-audio',{microphonePermission:false,recordAudioAndroid:false,enableBackgroundPlayback:false}],
+    [
+      'expo-audio',
+      {
+        microphonePermission: false,
+        recordAudioAndroid: false,
+        enableBackgroundPlayback: false,
+      },
+    ],
     'expo-dev-client',
     'expo-router',
     '@bacons/apple-targets',

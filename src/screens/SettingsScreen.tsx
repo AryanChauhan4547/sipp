@@ -1,6 +1,7 @@
 import { Chip, Vessels } from '../components/Controls';
 import { send } from '../services/export';
 import {
+  Alert,
   Linking,
   Modal,
   Platform,
@@ -12,8 +13,13 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { PRIVACY_POLICY_URL, SUPPORT_URL } from '../config/links';
-import { liveActivityBridge } from '../native/liveActivity';
+import {
+  PRIVACY_POLICY_URL,
+  SUPPORT_URL,
+  PAGES_LIVE,
+  CONTACT_URL,
+} from '../config/links';
+
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { GlassCard } from '../components/GlassCard';
@@ -45,6 +51,25 @@ export function SettingsScreen() {
   const state = useHydrationStore();
   const [modal, show] = useState(''),
     [error, E] = useState('');
+  const message =
+    'Erase all local drinks, badges, vessels and settings? Shared copies and backups are separate.';
+  function reset() {
+    show('');
+    void state
+      .resetAllData()
+      .catch(() =>
+        Alert.alert(
+          'Cleanup incomplete',
+          'Check system notifications and widgets.',
+        ),
+      );
+  }
+  function openPage(url: string) {
+    E('');
+    void Linking.openURL(url).catch(() =>
+      E('Could not open this page. Please try again.'),
+    );
+  }
   const goalValue = Number(goalDraft);
   const saveGoal = () => {
     if (Number.isFinite(goalValue) && goalValue >= 500 && goalValue <= 10000) {
@@ -190,7 +215,9 @@ export function SettingsScreen() {
           <Pressable
             accessibilityRole="button"
             onPress={() => {
-              void openExactAlarmSettings().then(refreshExactAlarmPermission);
+              void openExactAlarmSettings()
+                .then(refreshExactAlarmPermission)
+                .catch(() => E('Could not open alarm settings.'));
             }}
             style={[
               styles.exactAlarmPrompt,
@@ -366,16 +393,42 @@ export function SettingsScreen() {
             void send().catch(() => E('Unable to export on this device.'));
           }}
         />
-        <Chip label="Privacy policy" action={() => show('Privacy policy')} />
         <Chip
-          label="Support · Aryan Chauhan"
+          label="Privacy Policy"
           action={() =>
-            void Linking.openURL(SUPPORT_URL).catch(() =>
-              E('Could not open support.'),
-            )
+            PAGES_LIVE ? openPage(PRIVACY_POLICY_URL) : show('Privacy Policy')
           }
         />
-        <Chip label="Delete all data" action={() => show('Delete all data?')} />
+        <Chip
+          label="Support / Contact"
+          action={() => openPage(PAGES_LIVE ? SUPPORT_URL : CONTACT_URL)}
+        />
+        <Pressable
+          accessibilityRole="button"
+          style={{ padding: 15 }}
+          onPress={() =>
+            Platform.OS === 'web'
+              ? show('Reset / Delete All Data')
+              : Alert.alert('Reset / Delete All Data?', message, [
+                  { text: 'Cancel', style: 'cancel' },
+                  {
+                    text: 'Delete all data',
+                    style: 'destructive',
+                    onPress: reset,
+                  },
+                ])
+          }
+        >
+          <Text
+            style={{
+              color: theme.danger,
+              textAlign: 'center',
+              fontWeight: '700',
+            }}
+          >
+            Reset / Delete All Data
+          </Text>
+        </Pressable>
         <Text style={{ color: theme.danger }}>{error}</Text>
       </View>
       <Modal
@@ -403,40 +456,19 @@ export function SettingsScreen() {
             <Text style={{ fontSize: 22, fontWeight: '700', color: theme.ink }}>
               {modal}
             </Text>
-            {modal === 'Privacy policy' ? (
-              <>
-                <Text style={{ color: theme.ink, lineHeight: 22 }}>
-                  Your routine and drinks stay on this device. Widgets and lock
-                  screen alerts may show progress. Motion readings are not
-                  stored. Backups and shared exports may persist after reset.
-                  Sipp does not sell your logs.
-                </Text>
-                <Chip
-                  label="Full policy · GitHub"
-                  action={() =>
-                    void Linking.openURL(PRIVACY_POLICY_URL).catch(() =>
-                      show(''),
-                    )
-                  }
-                />
-              </>
+            {modal === 'Privacy Policy' ? (
+              <Text style={{ color: theme.ink, lineHeight: 22 }}>
+                Sipp stores your routine, weight, drinks and goals locally using
+                MMKV. Widgets and Live Activities use local snapshots and iOS
+                App Groups. Lock screens can show progress. Motion readings are
+                not stored. Sipp collects, tracks and sells no personal data.
+                You control CSV export and sharing. Reset removes local tracking
+                data. Backups and exported copies are separate.
+              </Text>
             ) : (
               <>
-                <Text style={{ color: theme.ink }}>
-                  This permanently clears your logs, badges, vessels and
-                  settings from Sipp on this device.
-                </Text>
-                <Chip
-                  label="Permanently delete"
-                  active
-                  action={() => {
-                    liveActivityBridge.acknowledgePendingLogs(
-                      liveActivityBridge.getPendingLogs().map((l) => l.id),
-                    );
-                    state.resetAllData();
-                    show('');
-                  }}
-                />
+                <Text style={{ color: theme.ink }}>{message}</Text>
+                <Chip label="Permanently delete" active action={reset} />
               </>
             )}
             <Chip label="Close" action={() => show('')} />

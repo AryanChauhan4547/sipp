@@ -81,6 +81,15 @@ public final class SippLiveActivity: Module {
       }
     }
 
+    Function("clearSharedData") {
+      if let defaults = self.sharedDefaults() {
+        for key in [self.pendingLogsKey, self.currentIntakeKey, self.dailyGoalKey, self.nextReminderKey, self.snapshotDayKey] {
+          defaults.removeObject(forKey: key)
+        }
+        WidgetCenter.shared.reloadAllTimelines()
+      }
+    }
+
     Function("getPendingHydrationLogs") { () -> String in
       guard let defaults = self.sharedDefaults(),
             let data = defaults.data(forKey: self.pendingLogsKey) else {

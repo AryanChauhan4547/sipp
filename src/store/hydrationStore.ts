@@ -31,9 +31,14 @@ const mmkvStorage: StateStorage = {
   },
 };
 
+let cleanup: () => Promise<void> = async () => {};
+export function registerResetCleanup(fn: () => Promise<void>) {
+  cleanup = fn;
+}
+
 export interface HydrationState extends Preferences {
   configure: (settings: Partial<Preferences>) => void;
-  resetAllData: () => void;
+  resetAllData: () => Promise<void>;
   boost: (key: 'heatBoost' | 'workoutBoost') => void;
   dailyGoalMl: number;
   logs: HydrationLog[];
@@ -69,7 +74,7 @@ export const useHydrationStore = create<HydrationState>()(
     (set, get) => ({
       ...defaults,
       configure: (settings) => set(settings),
-      resetAllData: () =>
+      resetAllData: async () => {
         set({
           ...defaults,
           dailyGoalMl: 3000,
@@ -78,7 +83,10 @@ export const useHydrationStore = create<HydrationState>()(
           theme: 'system',
           dayKey: getLocalDateKey(new Date()),
           reminders: { ...DEFAULT_REMINDER_SETTINGS, enabled: false },
-        }),
+        });
+        mmkv.remove('sipp-hydration-v1');
+        await cleanup();
+      },
       boost: (key) => {
         get().refreshDay();
         const state = get();

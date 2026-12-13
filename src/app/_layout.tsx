@@ -115,6 +115,7 @@ export default function RootLayout() {
                 tabBarIcon: ({ color }) => <TabGlyph glyph="⌘" color={color} />,
               }}
             />
+            <Tabs.Screen name="widget-log" options={{ href: null }} />
           </Tabs>
         </Animated.View>
       ) : (
