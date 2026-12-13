@@ -1,3 +1,5 @@
+import { nutrition } from './nutrition';
+import { defaultVessels } from './vessels';
 import {
   getLocalDateKey,
   type HydrationLog,
@@ -18,11 +20,7 @@ export const defaults = {
   soundEnabled: false,
   gyroEnabled: true,
   liveEnabled: true,
-  vessels: ['Glass', 'Bottle', 'Gym Shaker', 'Desk Bottle'].map((label, i) => ({
-    label,
-    ml: [250, 500, 700, 1000][i],
-    icon: ['◫', '▯', '◇', '▥'][i],
-  })),
+  vessels: defaultVessels,
 };
 export type Preferences = typeof defaults;
 const mins = (time: string) =>
@@ -61,9 +59,7 @@ export function getExpectedPaceMl(
   return Math.round(goal * Math.min(1, span(w, m) / span(w, s)));
 }
 export const caffeine = (l: HydrationLog) =>
-  (l.amountMl *
-    (l.drinkType === 'Coffee' ? 95 : l.drinkType === 'Tea' ? 40 : 0)) /
-  250;
+  nutrition(l.drinkType, l.amountMl).caffeineMg;
 export function late(l: HydrationLog, sleep: string, hours: number) {
   const d = new Date(l.loggedAt);
   return (

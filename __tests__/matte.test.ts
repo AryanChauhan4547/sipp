@@ -35,7 +35,7 @@ test('mix uses local days, raw shares, net hydration and caffeine', () => {
     entry('Water', 3),
   ];
   const d = getDailyDrinkBreakdown(logs, '2026-01-02');
-  expect(d).toMatchObject({ rawMl: 750, effectiveMl: 700, caffeineMg: 135 });
+  expect(d).toMatchObject({ rawMl: 750, effectiveMl: 700, caffeineMg: 140 });
   expect(d.mix.reduce((a, r) => a + r.percent, 0)).toBe(100);
   expect(getDailyDrinkBreakdown(logs, '2026-01-03').rawMl).toBe(250);
   expect(

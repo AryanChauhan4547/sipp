@@ -1,3 +1,4 @@
+import { springs } from '../motion/springs';
 import Animated, {
   FadeIn,
   useAnimatedStyle,
@@ -148,9 +149,7 @@ function TabGlyph({
   color: string;
 }) {
   const style = useAnimatedStyle(() => ({
-    transform: [
-      { scale: withSpring(focused ? 1.12 : 1, { damping: 9, stiffness: 240 }) },
-    ],
+    transform: [{ scale: withSpring(focused ? 1.06 : 1, springs.snappy) }],
   }));
   return (
     <Animated.View style={style}>

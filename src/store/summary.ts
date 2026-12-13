@@ -1,5 +1,6 @@
 import { getLocalDateKey, type HydrationLog } from './hydrationMath';
-import { breakdown, caffeine } from './smart';
+import { nutrition, dailyNutrition } from './nutrition';
+import { breakdown } from './smart';
 export function mood(progress: number, playing = false) {
   'worklet';
   return playing
@@ -21,6 +22,7 @@ export function getDailyDrinkBreakdown(
   const effectiveMl = rows.reduce((v, l) => v + l.hydrationMl, 0);
   const mix = breakdown(rows).map((r) => ({
     ...r,
+    ...nutrition(r.type, r.ml),
     ratio: rawMl ? r.ml / rawMl : 0,
     percent: rawMl ? Math.floor((100 * r.ml) / rawMl) : 0,
   }));
@@ -35,7 +37,7 @@ export function getDailyDrinkBreakdown(
     effectiveMl,
     rows,
     mix,
-    caffeineMg: Math.round(rows.reduce((v, l) => v + caffeine(l), 0)),
+    ...dailyNutrition(mix),
   };
 }
 export type Mix = ReturnType<typeof getDailyDrinkBreakdown>['mix'];

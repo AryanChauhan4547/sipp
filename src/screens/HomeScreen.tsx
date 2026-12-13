@@ -18,9 +18,9 @@ import { DRINK_TYPES, type DrinkType } from '../store/hydrationMath';
 import { completion, getDailyDrinkBreakdown } from '../store/summary';
 import { getExpectedPaceMl, late, caffeine } from '../store/smart';
 import { useSippTheme } from '../theme/colors';
-import { DRINK_CATALOG, drinks, matte } from '../theme/tokens';
+import { DRINK_CATALOG, matte } from '../theme/tokens';
 import { Header, Text, Sheet, Legend, Icon, row } from '../components/Matte';
-import { Chip, Vessels } from '../components/Controls';
+import { DrinkSheet, Boosts } from '../components/DrinkSheet';
 import { VolumeDialer } from '../components/VolumeDialer';
 import { MultiDrinkArc } from '../components/MultiDrinkArc';
 import { LiquidWaveCanvas } from '../components/LiquidWaveCanvas';
@@ -80,9 +80,10 @@ export function HomeScreen() {
     const id = setTimeout(() => toast(''), 3500);
     return () => clearTimeout(id);
   }, [undo]);
-  function add(amount: number) {
+  function add(amount: number, type: DrinkType = drink) {
     if (!amount || net >= goal) return;
-    toast(s.addDrink(drink, amount));
+    choose(type);
+    toast(s.addDrink(type, amount));
     open('');
     if (s.hapticsEnabled)
       void H.impactAsync(H.ImpactFeedbackStyle.Medium).catch(() => {});
@@ -308,7 +309,9 @@ export function HomeScreen() {
                 <Animated.View
                   accessible
                   accessibilityRole="button"
-                  accessibilityLabel={'Log ' + ml + ' ml ' + drink}
+                  accessibilityLabel={
+                    'Log ' + ml + ' ml ' + DRINK_CATALOG[drink].label
+                  }
                   onAccessibilityTap={() => add(ml)}
                   style={[
                     {
@@ -339,82 +342,56 @@ export function HomeScreen() {
                       maxWidth: '82%',
                     }}
                   >
-                    {net >= goal ? 'Goal reached' : '+' + ml + ' ml ' + drink}
+                    {net >= goal
+                      ? 'Goal reached'
+                      : '+' + ml + ' ml ' + DRINK_CATALOG[drink].label}
                   </Text>
                 </Animated.View>
               </GestureDetector>
               <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Drink"
                 onPress={() => open('Drink')}
                 style={{
                   height: 52,
                   borderRadius: 32,
                   flex: 1,
                   backgroundColor: matte.slate,
+                  flexDirection: 'row',
+                  gap: 6,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
+                <Icon name="plus" color="white" size={19} />
                 <Text
                   style={{ color: 'white', fontSize: 18, fontWeight: '600' }}
                 >
-                  ＋ Drink
+                  Drink
                 </Text>
               </Pressable>
             </View>
           </View>
         </>
       )}
-      {!!sheet && (
-        <Sheet title={sheet} close={() => open('')}>
-          {sheet === 'Drink' && (
-            <>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {drinks.map((d) => (
-                  <Pressable
-                    key={d}
-                    onPress={() => {
-                      choose(d);
-                      open('');
-                    }}
-                    style={{
-                      padding: 14,
-                      borderRadius: 18,
-                      backgroundColor: DRINK_CATALOG[d].badge,
-                    }}
-                  >
-                    <Text style={{ color: matte.ink }}>
-                      {d === drink ? '✓ ' : ''}
-                      {d}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-              <Text>My vessels · {drink}</Text>
-              <Vessels add={add} />
-            </>
-          )}
-          {sheet !== 'Drink' && (
+      {sheet === 'Drink' ? (
+        <DrinkSheet
+          initial={drink}
+          volume={ml}
+          atGoal={net >= goal}
+          close={() => open('')}
+          log={add}
+        />
+      ) : (
+        !!sheet && (
+          <Sheet title={sheet} close={() => open('')}>
             <Text>
               {rawMl} ml consumed · {net} ml net ·{' '}
               {net < pace ? pace - net + ' ml behind' : status}
             </Text>
-          )}
-          <View style={row}>
-            {(['workoutBoost', 'heatBoost'] as const).map((k, i) => (
-              <Chip
-                key={k}
-                active={s[k]}
-                label={i ? 'Heat +400' : 'Workout +500'}
-                action={() => {
-                  if (s[k]) {
-                    s.configure({ [k]: false });
-                    s.setDailyGoal(s.baseGoal);
-                  } else s.boost(k);
-                }}
-              />
-            ))}
-          </View>
-        </Sheet>
+            <Boosts />
+          </Sheet>
+        )
       )}
     </View>
   );

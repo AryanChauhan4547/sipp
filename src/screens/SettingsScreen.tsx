@@ -1,3 +1,5 @@
+import Constants from 'expo-constants';
+import { isOffline } from '../utils/network';
 import { useState, useCallback, type ReactNode } from 'react';
 import {
   Alert,
@@ -39,7 +41,12 @@ import { useHydrationStore } from '../store/hydrationStore';
 import { matte } from '../theme/tokens';
 import { useSippTheme } from '../theme/colors';
 import { send } from '../services/export';
-import { PRIVACY_POLICY_URL, SUPPORT_URL, CONTACT_URL } from '../config/links';
+import {
+  PRIVACY_POLICY_URL,
+  SUPPORT_URL,
+  SUPPORT_EMAIL,
+  CONTACT_URL,
+} from '../config/links';
 const android = Platform.OS === 'android',
   ios = Platform.OS === 'ios';
 const time = (v: string) => {
@@ -218,6 +225,7 @@ export function SettingsScreen() {
     top = useSafeAreaInsets().top;
   const [device, update] = useState(initial),
     [modal, show] = useState(''),
+    [notice, setNotice] = useState(''),
     [error, E] = useState(''),
     [draft, edit] = useState('');
   const refresh = useCallback(async () => {
@@ -283,7 +291,22 @@ export function SettingsScreen() {
       );
   }
   async function openPage(url: string) {
-    E('');
+    setNotice('');
+    if (await isOffline()) {
+      setNotice(
+        'You’re offline. Connect to Wi-Fi or mobile data to open this link.',
+      );
+      if (url === PRIVACY_POLICY_URL) show('Privacy Policy');
+      return;
+    }
+    if (url === CONTACT_URL) {
+      try {
+        await Linking.openURL(CONTACT_URL);
+      } catch {
+        setNotice('No email app available. Write to ' + SUPPORT_EMAIL + '.');
+      }
+      return;
+    }
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 5000);
     try {
@@ -294,15 +317,16 @@ export function SettingsScreen() {
       if (!response.ok) throw new Error('Page unavailable');
       await Linking.openURL(url);
     } catch {
-      if (url === PRIVACY_POLICY_URL) return show('Privacy Policy');
-      await Linking.openURL(CONTACT_URL).catch(() =>
-        E('Email netflixmotapaisa@gmail.com for support.'),
-      );
+      if (url === PRIVACY_POLICY_URL) show('Privacy Policy');
+      else setNotice('Support page unavailable. You can email us below.');
     } finally {
       clearTimeout(timeout);
     }
   }
-  const close = () => show('');
+  const close = () => {
+    setNotice('');
+    show('');
+  };
   const wake = modal === 'Wake',
     sleep = modal === 'Sleep';
   const goal = Number(draft);
@@ -450,6 +474,21 @@ export function SettingsScreen() {
           }
         />
       </Group>
+      <View
+        style={{
+          alignItems: 'center',
+          gap: 4,
+          paddingTop: 26,
+          paddingBottom: 10,
+        }}
+      >
+        <Text style={{ fontSize: 13, color: theme.inkMuted }}>
+          Developed by Aryan Chauhan
+        </Text>
+        <Text style={{ fontSize: 12, color: theme.inkMuted }}>
+          Sipp {Constants.expoConfig?.version}
+        </Text>
+      </View>
       {!!error && <Text style={{ color: theme.danger }}>{error}</Text>}
       {!!modal && (
         <Sheet title={modal} close={close}>
@@ -547,6 +586,31 @@ export function SettingsScreen() {
               collect, track or sell personal data. Export or reset your records
               in Settings. Backups and exported files are separate.
             </Text>
+          )}
+          {(modal === 'Privacy Policy & Support' ||
+            modal === 'Privacy Policy') && (
+            <>
+              {!!notice && (
+                <Text
+                  accessibilityLiveRegion="polite"
+                  style={{ color: theme.inkMuted }}
+                >
+                  {notice}
+                </Text>
+              )}
+              <Pressable
+                accessibilityRole="link"
+                style={{ paddingVertical: 12 }}
+                onPress={() => void openPage(CONTACT_URL)}
+              >
+                <Text
+                  selectable
+                  style={{ textAlign: 'center', color: theme.accent }}
+                >
+                  {SUPPORT_EMAIL}
+                </Text>
+              </Pressable>
+            </>
           )}
           {modal === 'Reset All Data' && (
             <>

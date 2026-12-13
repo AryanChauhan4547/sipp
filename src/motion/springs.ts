@@ -1,9 +1,10 @@
 export const springs = {
-  snappy: { damping: 21, stiffness: 290 },
-  buoyant: { damping: 14, stiffness: 126 },
-  gentle: { damping: 18, stiffness: 120, mass: 0.9 },
-  tactile: { damping: 18, stiffness: 385 },
-  celebration: { damping: 10, stiffness: 180 },
+  snappy: { damping: 30, stiffness: 310, mass: 0.9, overshootClamping: true },
+  tactile: { damping: 31, stiffness: 340, mass: 0.9, overshootClamping: true },
+  sheet: { damping: 30, stiffness: 300, mass: 0.9, overshootClamping: true },
+  buoyant: { damping: 20, stiffness: 140, mass: 0.9 },
+  gentle: { damping: 20, stiffness: 130, mass: 0.9 },
+  celebration: { damping: 23, stiffness: 190, mass: 0.9 },
 };
 export function pourMl(seconds: number) {
   'worklet';

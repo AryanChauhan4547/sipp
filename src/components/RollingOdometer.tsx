@@ -28,11 +28,7 @@ function RollingDigit({
 }) {
   const offset = useSharedValue(digit * height);
   useEffect(() => {
-    offset.value = withSpring(digit * height, {
-      damping: 16,
-      stiffness: 135,
-      mass: 0.7,
-    });
+    offset.value = withSpring(digit * height, springs.snappy);
   }, [digit, height, offset]);
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: -offset.value }],

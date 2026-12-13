@@ -3,22 +3,9 @@ import { File, Paths } from 'expo-file-system';
 import { shareAsync, isAvailableAsync } from 'expo-sharing';
 import { captureRef, releaseCapture } from 'react-native-view-shot';
 import { useHydrationStore } from '../store/hydrationStore';
-import { caffeine } from '../store/smart';
+import { hydrationCsv } from '../store/nutrition';
 export async function send(card?: React.ElementRef<typeof View>) {
-  const csv = [
-    'loggedAt,drinkType,rawMl,effectiveMl,caffeineMg',
-    ...useHydrationStore
-      .getState()
-      .logs.map((l) =>
-        [
-          l.loggedAt,
-          l.drinkType,
-          l.amountMl,
-          l.hydrationMl,
-          caffeine(l).toFixed(1),
-        ].join(','),
-      ),
-  ].join('\r\n');
+  const csv = card ? '' : hydrationCsv(useHydrationStore.getState().logs);
   if (Platform.OS === 'web') {
     const a = document.createElement('a');
     a.href = card

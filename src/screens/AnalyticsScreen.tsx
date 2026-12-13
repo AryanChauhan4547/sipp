@@ -1,3 +1,5 @@
+import { DrinkIcon } from '../components/CatalogIcons';
+import { highlight, nutrition, displayAmount } from '../store/nutrition';
 import { useSippTheme } from '../theme/colors';
 import { send } from '../services/export';
 import { useRef, useMemo, useState, useEffect } from 'react';
@@ -46,6 +48,9 @@ function LogRow({
   onDelete: () => void;
 }) {
   const theme = useSippTheme();
+  const drink = DRINK_CATALOG[log.drinkType],
+    n = nutrition(log.drinkType, log.amountMl);
+  const warn = n.sugarG > 30 || n.caffeineMg > 300;
   const x = useSharedValue(0);
   const gesture = Gesture.Pan()
     .activeOffsetX([-15, 15])
@@ -56,7 +61,7 @@ function LogRow({
       if (x.value < -76) {
         x.value = withTiming(-420, { duration: 180 });
         runOnJS(onDelete)();
-      } else x.value = withSpring(0, { damping: 18 });
+      } else x.value = withSpring(0, springs.snappy);
     });
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: x.value }],
@@ -74,23 +79,27 @@ function LogRow({
             animatedStyle,
           ]}
         >
-          <View style={[styles.logIcon, { backgroundColor: theme.accentSoft }]}>
-            <Text style={{ color: theme.accent, fontSize: 16 }}>◒</Text>
-          </View>
+          <DrinkIcon type={log.drinkType} size={32} />
           <View style={styles.logInfo}>
-            <Text style={[styles.logTitle, { color: theme.ink }]}>
-              {log.drinkType}
-            </Text>
-            <Text style={[styles.logTime, { color: theme.inkMuted }]}>
+            <Text style={{ fontWeight: '600', fontSize: 14 }}>
               {new Date(log.loggedAt).toLocaleTimeString([], {
                 hour: 'numeric',
                 minute: '2-digit',
-              })}
+              })}{' '}
+              · {drink.label} · {log.amountMl} ml
+            </Text>
+            <Text
+              style={[
+                styles.metric,
+                {
+                  backgroundColor: warn ? matte.action[0] : drink.badge,
+                  color: warn ? matte.action[1] : matte.slate,
+                },
+              ]}
+            >
+              {highlight(log.drinkType, log.amountMl)}
             </Text>
           </View>
-          <Text style={[styles.logAmount, { color: theme.ink }]}>
-            {log.amountMl} ml
-          </Text>
         </Animated.View>
       </GestureDetector>
     </View>
@@ -111,7 +120,7 @@ function Bar({
 }) {
   const grow = useSharedValue(0);
   useEffect(() => {
-    grow.value = withDelay(index * 24, withSpring(1, { ...springs.buoyant, overshootClamping: true }));
+    grow.value = withDelay(index * 24, withSpring(1, springs.snappy));
   }, [grow, index]);
   const transform = useDerivedValue(() => [
     { translateY: 162 },
@@ -187,8 +196,19 @@ export function AnalyticsScreen() {
       history.slice(-period).map((d) => getDailyDrinkBreakdown(logs, d.date)),
     [history, period, logs],
   );
-  const { rows, mix, rawMl, effectiveMl, caffeineMg } =
-    mixes[days.findIndex((d) => d.date === date)];
+  const totals = mixes[days.findIndex((d) => d.date === date)];
+  const { rows, mix, rawMl, effectiveMl } = totals;
+  const metrics = [
+    {
+      label: 'Caffeine',
+      value: totals.caffeineMg,
+      unit: 'mg',
+      warn: totals.highCaffeine,
+    },
+    { label: 'Sugar', value: totals.sugarG, unit: 'g', warn: totals.highSugar },
+    { label: 'Protein', value: totals.proteinG, unit: 'g', warn: false },
+    { label: 'Sodium', value: totals.sodiumMg, unit: 'mg', warn: false },
+  ];
   const target = state.goals[date] ?? (date === dayKey ? goal : state.baseGoal);
   const avg = Math.round(days.reduce((n, d) => n + d.intakeMl, 0) / period),
     before =
@@ -460,7 +480,8 @@ export function AnalyticsScreen() {
             <View key={m.type} style={row}>
               <Text>
                 <Text style={{ color: DRINK_CATALOG[m.type].color }}>● </Text>
-                {m.type} · {m.ml.toLocaleString('en-US')} ml
+                {DRINK_CATALOG[m.type].label} · {m.ml.toLocaleString('en-US')}{' '}
+                ml
               </Text>
               <Text
                 style={{
@@ -480,42 +501,83 @@ export function AnalyticsScreen() {
         <View
           style={{
             ...row,
+            flexWrap: 'wrap',
+            gap: 6,
             borderTopWidth: 1,
             borderColor: theme.line,
             paddingTop: 10,
           }}
         >
-          <Text style={{ fontSize: 13, color: theme.inkMuted, flex: 1 }}>
-            Net {effectiveMl.toLocaleString('en-US')} ml · Caffeine {caffeineMg}{' '}
-            mg
+          <Text style={{ fontSize: 13, fontWeight: '500' }}>
+            Net {effectiveMl.toLocaleString('en-US')} ml
           </Text>
-          <Pressable hitSlop={8} onPress={() => setShow(true)}>
+          {metrics
+            .filter((m) => m.value > 0)
+            .map((m) => (
+              <Text
+                key={m.label}
+                style={[
+                  styles.metric,
+                  {
+                    backgroundColor: m.warn
+                      ? matte.action[0]
+                      : theme.surfaceRaised,
+                    color: m.warn ? matte.action[1] : theme.ink,
+                  },
+                ]}
+              >
+                {m.label} {displayAmount(m.value)} {m.unit}
+              </Text>
+            ))}
+          <Pressable
+            style={{ marginLeft: 'auto', paddingVertical: 6 }}
+            hitSlop={6}
+            onPress={() => setShow(true)}
+          >
             <Text style={{ fontSize: 13 }}>Logs ({rows.length}) ›</Text>
           </Pressable>
         </View>
       </View>
       {show && (
-        <Sheet title={'Logs · ' + date} close={() => setShow(false)}>
+        <Sheet
+          title={date === dayKey ? 'TODAY’S LOGS' : 'Logs · ' + date}
+          close={() => setShow(false)}
+        >
           {!rows.length && <Text>No entries</Text>}
-          {rows
-            .slice()
-            .reverse()
-            .map((l) => (
-              <Animated.View
-                key={l.id}
-                layout={LinearTransition.springify()}
-                exiting={FadeOut}
-              >
-                <LogRow log={l} onDelete={() => state.deleteLog(l.id)} />
-              </Animated.View>
-            ))}
+          {!!rows.length && (
+            <View
+              style={{
+                borderColor: theme.line,
+                borderWidth: 1,
+                borderRadius: 15,
+                overflow: 'hidden',
+              }}
+            >
+              {rows
+                .slice()
+                .reverse()
+                .map((l) => (
+                  <Animated.View
+                    key={l.id}
+                    layout={LinearTransition.duration(190)}
+                    exiting={FadeOut}
+                  >
+                    <LogRow log={l} onDelete={() => state.deleteLog(l.id)} />
+                  </Animated.View>
+                ))}
+            </View>
+          )}
+          <Text style={{ color: theme.inkMuted, fontSize: 13 }}>
+            {rows.length} {rows.length === 1 ? 'entry' : 'entries'} logged · Net{' '}
+            {effectiveMl.toLocaleString('en-US')} ml
+          </Text>
         </Sheet>
       )}
     </ScrollView>
   );
 }
 const styles = StyleSheet.create({
-  logClip: { marginBottom: 8, overflow: 'hidden', borderRadius: 17 },
+  logClip: { overflow: 'hidden' },
   deleteUnderlay: {
     ...StyleSheet.absoluteFill,
     backgroundColor: '#D85252',
@@ -528,23 +590,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     padding: 12,
-    borderWidth: 1,
-    borderRadius: 17,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  logIcon: {
-    width: 37,
-    height: 37,
-    alignItems: 'center',
-    justifyContent: 'center',
+  logInfo: { flex: 1, marginLeft: 12, gap: 5 },
+  metric: {
+    fontSize: 12,
     borderRadius: 13,
-    marginRight: 11,
+    overflow: 'hidden',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    alignSelf: 'flex-start',
   },
-  logInfo: { flex: 1 },
-  logTitle: { fontSize: 13, fontWeight: '600' },
-  logTime: { fontSize: 10, marginTop: 3 },
-  logAmount: { fontSize: 13, fontWeight: '700' },
-  emptyCard: { paddingVertical: 4 },
-  emptyText: { fontSize: 12, textAlign: 'center' },
 });
 
 function Tooltip({
