@@ -241,10 +241,10 @@ export function AnalyticsScreen() {
   const label = { fontSize: 13, fontWeight: '600' } as const;
   return (
     <ScrollView
-      style={{ backgroundColor: theme.background }}
+      style={{ marginTop: top, backgroundColor: theme.background }}
       contentContainerStyle={{
         paddingHorizontal: 24,
-        paddingTop: Math.max(top + 10, 55),
+        paddingTop: Math.max(55 - top, 10),
         paddingBottom: 36,
         gap: 14,
         width: '100%',

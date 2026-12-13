@@ -476,10 +476,10 @@ export function SettingsScreen() {
   const goal = Number(draft);
   return (
     <ScrollView
-      style={{ backgroundColor: theme.background }}
+      style={{ marginTop: top, backgroundColor: theme.background }}
       contentContainerStyle={{
         paddingHorizontal: 22,
-        paddingTop: Math.max(55, top + 10),
+        paddingTop: Math.max(55 - top, 10),
         width: '100%',
         maxWidth: 560,
         alignSelf: 'center',

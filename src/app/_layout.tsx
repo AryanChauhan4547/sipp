@@ -90,6 +90,7 @@ export default function RootLayout() {
         <Tabs
           screenOptions={{
             headerShown: false,
+            sceneStyle: { backgroundColor: theme.background },
             animation: 'fade',
             transitionSpec: { animation: 'timing', config: { duration: 180 } },
             tabBarActiveTintColor: theme.accent,
