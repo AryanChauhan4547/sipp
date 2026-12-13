@@ -64,6 +64,8 @@ export function Header({
   );
 }
 const icons = {
+  heart: 'M12 21 3.6 12.5A5.6 5.6 0 0 1 12 5.1a5.6 5.6 0 0 1 8.4 7.4Z',
+  copy: 'M9 8h10q2 0 2 2v10q0 2-2 2H9q-2 0-2-2V10q0-2 2-2ZM16 5V4q0-2-2-2H5Q3 2 3 4v10q0 2 1 2',
   network:
     'M2 8Q12 0 22 8M5 12Q12 6 19 12M8 16Q12 12 16 16M11 20a1 1 0 1 0 2 0a1 1 0 1 0-2 0',
   close: 'M5 5L19 19M19 5L5 19',
@@ -144,7 +146,7 @@ export function Sheet({
   const short = useWindowDimensions().height < 620;
   const t = useSippTheme(),
     insets = useSafeAreaInsets(),
-    y = useSharedValue(60);
+    y = useSharedValue(88);
   useEffect(() => {
     y.set(withSpring(0, springs.sheet));
   }, [y]);

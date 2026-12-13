@@ -5,3 +5,4 @@ export const SUPPORT_URL =
   'https://aryanchauhan4547.github.io/sipp/support.html';
 export const SUPPORT_EMAIL = 'chauhanaryan815@gmail.com';
 export const CONTACT_URL = 'mailto:' + SUPPORT_EMAIL;
+export const SUPPORT_UPI = 'chauhanaryan815-2@oksbi';

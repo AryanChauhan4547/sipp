@@ -4,6 +4,7 @@ import {
   BackupTooLarge,
 } from '../services/backupFiles';
 import { restoredState, type HydrationBackup } from '../utils/hydrationBackup';
+import { DeveloperSupport } from '../components/DeveloperSupport';
 import { version } from '../../package.json';
 import {
   isOffline,
@@ -624,6 +625,7 @@ export function SettingsScreen() {
           }
         />
       </Group>
+      <DeveloperSupport />
       <View
         style={{
           alignItems: 'center',
