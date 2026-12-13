@@ -3,6 +3,7 @@ import path from 'node:path';
 import {
   type ConfigPlugin,
   withAndroidManifest,
+  withGradleProperties,
   withDangerousMod,
 } from 'expo/config-plugins';
 
@@ -249,6 +250,15 @@ class SippHydrationWidgetProvider : AppWidgetProvider() {
 }
 
 const withAndroidHydration: ConfigPlugin = (config) =>
-  withHydrationWidgetFiles(withHydrationManifest(config));
+  withGradleProperties(withHydrationWidgetFiles(withHydrationManifest(config)), (mod) => {
+    // Android 15 release cold start failed creating Room's WorkDatabase via reflection.
+    // Keep the native classes and constructors intact across clean prebuilds.
+    const key = 'android.enableMinifyInReleaseBuilds';
+    mod.modResults = mod.modResults.filter(
+      (entry) => entry.type !== 'property' || entry.key !== key,
+    );
+    mod.modResults.push({ type: 'property', key, value: 'false' });
+    return mod;
+  });
 
 export default withAndroidHydration;
