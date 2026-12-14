@@ -35,6 +35,7 @@ const config: ExpoConfig = {
       'com.apple.security.application-groups': ['group.com.sipp.hydration'],
     },
     infoPlist: {
+      LSApplicationQueriesSchemes: ['gpay', 'phonepe', 'paytmmp'],
       NSHealthShareUsageDescription:
         'Sipp can read hydration data when you enable health syncing.',
       NSHealthUpdateUsageDescription:

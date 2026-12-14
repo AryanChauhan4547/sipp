@@ -5,6 +5,7 @@ import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { Icon, Sheet, Text, row } from './Matte';
 import { useSippTheme } from '../theme/colors';
 import { tick } from '../motion/feedback';
+import { openSupportUpi } from '../services/supportUpi';
 import { SUPPORT_UPI } from '../config/links';
 
 export function DeveloperSupport() {
@@ -61,6 +62,21 @@ export function DeveloperSupport() {
 
 function SupportSheet({ close }: { close: () => void }) {
   const t = useSippTheme();
+  const [opening, setOpening] = useState(false);
+  const [unavailable, setUnavailable] = useState(false);
+  async function pay() {
+    if (opening) return;
+    setOpening(true);
+    setUnavailable(false);
+    tick();
+    try {
+      await openSupportUpi();
+    } catch {
+      setUnavailable(true);
+    } finally {
+      setOpening(false);
+    }
+  }
   const [status, setStatus] = useState<'ready' | 'copied' | 'manual'>('ready');
   useEffect(() => {
     if (status !== 'copied') return;
@@ -95,19 +111,61 @@ function SupportSheet({ close }: { close: () => void }) {
         <Text style={{ color: t.ink, fontWeight: '500', fontSize: 14 }}>
           Aryan Chauhan · UPI ID
         </Text>
-        <Text
-          selectable
-          style={{ fontWeight: '700', fontSize: 17, textAlign: 'center' }}
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={'Pay via UPI, ' + SUPPORT_UPI}
+          accessibilityHint="Open your payment app to choose an amount"
+          disabled={opening}
+          onPress={() => void pay()}
+          style={({ pressed }) => ({
+            alignItems: 'center',
+            gap: 10,
+            opacity: pressed ? 0.72 : 1,
+          })}
         >
-          {SUPPORT_UPI}
-        </Text>
+          <Text
+            style={{ fontWeight: '700', fontSize: 17, textAlign: 'center' }}
+          >
+            {SUPPORT_UPI}
+          </Text>
+          <View
+            style={{
+              ...row,
+              gap: 8,
+              borderRadius: 22,
+              backgroundColor: t.ink,
+              paddingHorizontal: 22,
+              paddingVertical: 12,
+            }}
+          >
+            <Text style={{ color: t.surface, fontWeight: '600', fontSize: 15 }}>
+              Pay via UPI
+            </Text>
+            <Icon name="chevron" size={16} color={t.surface} />
+          </View>
+        </Pressable>
       </Animated.View>
+      <Text
+        accessibilityLiveRegion="polite"
+        style={{
+          textAlign: 'center',
+          fontSize: 13,
+          lineHeight: 18,
+          color: t.inkMuted,
+        }}
+      >
+        {unavailable
+          ? 'Couldn’t open a UPI app. Copy the ID and paste it into your payment app.'
+          : 'Choose an amount and verify the recipient in your UPI app before paying.'}
+      </Text>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Copy UPI ID"
         onPress={() => void copy()}
         style={({ pressed }) => ({
-          backgroundColor: t.ink,
+          backgroundColor: t.surface,
+          borderWidth: 1,
+          borderColor: t.line,
           borderRadius: 14,
           paddingVertical: 15,
           opacity: pressed ? 0.8 : 1,
@@ -119,10 +177,10 @@ function SupportSheet({ close }: { close: () => void }) {
           entering={FadeInDown.duration(165)}
           style={{ ...row, justifyContent: 'center', gap: 9 }}
         >
-          <Icon name={copied ? 'check' : 'copy'} color={t.surface} size={18} />
+          <Icon name={copied ? 'check' : 'copy'} color={t.ink} size={18} />
           <Text
             accessibilityLiveRegion="polite"
-            style={{ color: t.surface, fontSize: 16, fontWeight: '600' }}
+            style={{ color: t.ink, fontSize: 16, fontWeight: '600' }}
           >
             {copied ? 'UPI ID copied' : 'Copy UPI ID'}
           </Text>
@@ -133,7 +191,7 @@ function SupportSheet({ close }: { close: () => void }) {
           accessibilityLiveRegion="polite"
           style={{ fontSize: 13, color: t.inkMuted }}
         >
-          Select the UPI ID above to copy it manually.
+          <Text selectable>{SUPPORT_UPI}</Text>
         </Text>
       )}
     </Sheet>
