@@ -1,12 +1,11 @@
 import { tick } from '../motion/feedback';
-import { springs } from '../motion/springs';
 import Animated, {
   FadeIn,
   useReducedMotion,
   withTiming,
   Easing,
   useAnimatedStyle,
-  withSpring,
+  useDerivedValue,
 } from 'react-native-reanimated';
 import { useEffect, useState } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
@@ -182,7 +181,10 @@ function TabGlyph({
   color: string;
 }) {
   const style = useAnimatedStyle(() => ({
-    transform: [{ scale: withSpring(focused ? 1.06 : 1, springs.snappy) }],
+    transform: [
+      { translateY: withTiming(focused ? -1.5 : 0, { duration: 210 }) },
+      { scale: withTiming(focused ? 1.09 : 1, { duration: 230 }) },
+    ],
   }));
   return (
     <Animated.View style={style}>
@@ -202,16 +204,31 @@ function TabIndicator() {
     0,
     ['/', '/vessels', '/analytics', '/settings'].indexOf(path),
   );
-  const style = useAnimatedStyle(() => ({
-    transform: [
-      {
-        translateX: withTiming(((index + 0.5) * width) / 4 - 27, {
-          duration: 260,
-          easing: Easing.bezier(0.22, 1, 0.36, 1),
-        }),
-      },
-    ],
-  }));
+  // The leading edge travels faster, then the trailing edge catches up.
+  // Both start from their current positions when a tap interrupts a slide.
+  const lead = useDerivedValue(() =>
+    withTiming(index, {
+      duration: 300,
+      easing: Easing.bezier(0.2, 0.8, 0.25, 1),
+    }),
+  );
+  const trail = useDerivedValue(() =>
+    withTiming(index, {
+      duration: 340,
+      easing: Easing.bezier(0.36, 0.6, 0.25, 1),
+    }),
+  );
+  const style = useAnimatedStyle(() => {
+    const span = Math.min(1, Math.abs(lead.value - trail.value) * 3);
+    const center = ((lead.value + trail.value + 1) * width) / 8;
+    return {
+      transform: [
+        { translateX: center - 27 },
+        { scaleX: 1 + span * 0.34 },
+        { scaleY: 1 - span * 0.09 },
+      ],
+    };
+  });
   return (
     <Animated.View
       pointerEvents="none"

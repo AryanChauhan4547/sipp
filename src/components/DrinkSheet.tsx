@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
-import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
+import Animated, {
+  FadeIn,
+  FadeInDown,
+  useReducedMotion,
+} from 'react-native-reanimated';
 import { DRINK_CATALOG, drinks, matte } from '../theme/tokens';
 import { useSippTheme } from '../theme/colors';
 import { calculateHydration, type DrinkType } from '../store/hydrationMath';
@@ -90,6 +94,7 @@ export function DrinkSheet({
   log: (ml: number, type: DrinkType) => void;
   atGoal: boolean;
 }) {
+  const reduced = useReducedMotion();
   const vessels = useHydrationStore((s) => s.vessels),
     t = useSippTheme();
   const { width, fontScale } = useWindowDimensions();
@@ -124,78 +129,89 @@ export function DrinkSheet({
           rowGap: 9,
         }}
       >
-        {drinks.map((type) => {
+        {drinks.map((type, index) => {
           const d = DRINK_CATALOG[type],
             on = drink === type;
           return (
             <View
               key={type}
-              style={{ width: fontScale > 1.28 ? '100%' : '49%' }}
+              style={{
+                width: fontScale > 1.28 ? '100%' : '49%',
+                minHeight: compact ? 54 : 68,
+              }}
             >
-              <Choice
-                label={d.label + ' ' + d.factor.toFixed(1) + 'x'}
-                active={on}
-                action={() => {
-                  tick();
-                  choose(type);
-                }}
-                style={{
-                  paddingHorizontal: compact ? 5 : 9,
-                  minHeight: compact ? 54 : 68,
-                  gap: compact ? 3 : 6,
-                  borderRadius: 11,
-                  ...(on
-                    ? {
-                        backgroundColor: d.badge,
-                        borderColor: d.color,
-                        borderWidth: 1.6,
-                      }
-                    : {}),
-                }}
+              <Animated.View
+                entering={
+                  reduced || compact
+                    ? undefined
+                    : FadeInDown.delay(40 + index * 24).duration(250)
+                }
               >
-                <DrinkIcon type={type} size={compact ? 22 : 28} />
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text
-                    style={{
-                      color: on ? matte.ink : t.ink,
-                      fontWeight: '600',
-                      fontSize: compact ? 12 : 15,
-                    }}
-                    adjustsFontSizeToFit
-                    numberOfLines={1}
-                  >
-                    {d.label}
-                  </Text>
-                  <Text
-                    style={{
-                      fontSize: 12,
-                      color: on ? matte.slate : t.inkMuted,
-                    }}
-                  >
-                    {d.factor.toFixed(1)}x
-                  </Text>
-                </View>
-                <View
+                <Choice
+                  label={d.label + ' ' + d.factor.toFixed(1) + 'x'}
+                  active={on}
+                  action={() => {
+                    tick();
+                    choose(type);
+                  }}
                   style={{
-                    width: on ? 17 : 7,
-                    height: on ? 17 : 7,
-                    borderRadius: 12,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backgroundColor: d.color,
+                    paddingHorizontal: compact ? 5 : 9,
+                    minHeight: compact ? 54 : 68,
+                    gap: compact ? 3 : 6,
+                    borderRadius: 11,
+                    ...(on
+                      ? {
+                          backgroundColor: d.badge,
+                          borderColor: d.color,
+                          borderWidth: 1.6,
+                        }
+                      : {}),
                   }}
                 >
-                  {on && (
-                    <Animated.View entering={FadeIn.duration(140)}>
-                      <Icon
-                        name="check"
-                        size={14}
-                        color={type === 'Milk' ? matte.slate : 'white'}
-                      />
-                    </Animated.View>
-                  )}
-                </View>
-              </Choice>
+                  <DrinkIcon type={type} size={compact ? 22 : 28} />
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text
+                      style={{
+                        color: on ? matte.ink : t.ink,
+                        fontWeight: '600',
+                        fontSize: compact ? 12 : 15,
+                      }}
+                      adjustsFontSizeToFit
+                      numberOfLines={1}
+                    >
+                      {d.label}
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        color: on ? matte.slate : t.inkMuted,
+                      }}
+                    >
+                      {d.factor.toFixed(1)}x
+                    </Text>
+                  </View>
+                  <View
+                    style={{
+                      width: on ? 17 : 7,
+                      height: on ? 17 : 7,
+                      borderRadius: 12,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: d.color,
+                    }}
+                  >
+                    {on && (
+                      <Animated.View entering={FadeIn.duration(140)}>
+                        <Icon
+                          name="check"
+                          size={14}
+                          color={type === 'Milk' ? matte.slate : 'white'}
+                        />
+                      </Animated.View>
+                    )}
+                  </View>
+                </Choice>
+              </Animated.View>
             </View>
           );
         })}
@@ -203,7 +219,7 @@ export function DrinkSheet({
       <Boosts />
       <Animated.View
         key={drink + ml}
-        entering={FadeInDown.duration(185)}
+        entering={reduced || compact ? undefined : FadeIn.duration(190)}
         style={{
           borderRadius: 10,
           backgroundColor: warning ? matte.action[0] : catalog.badge,

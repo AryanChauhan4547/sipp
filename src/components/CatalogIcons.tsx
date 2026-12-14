@@ -1,6 +1,10 @@
+import { useEffect } from 'react';
 import Svg, { Circle, Path, G, Ellipse } from 'react-native-svg';
 import Animated, {
   useAnimatedStyle,
+  useSharedValue,
+  Easing,
+  withTiming,
   withSpring,
 } from 'react-native-reanimated';
 import { springs } from '../motion/springs';
@@ -82,9 +86,23 @@ export function VesselIcon({
   const scale = useAnimatedStyle(() => ({
     transform: [{ scale: withSpring(active ? 1.06 : 1, springs.snappy) }],
   }));
+  const hero = size > 70;
+  const level = useSharedValue(active && !hero ? 1 : 0);
+  useEffect(() => {
+    level.set(
+      withTiming(active ? 1 : 0, {
+        duration: hero ? 530 : 220,
+        easing: Easing.bezier(0.22, 0.72, 0.25, 1),
+      }),
+    );
+  }, [level, active, hero]);
   const fill = useAnimatedStyle(() => ({
-    opacity: withSpring(active ? 1 : 0, springs.snappy),
-    transform: [{ scaleY: withSpring(active ? 1 : 0.35, springs.snappy) }],
+    opacity: Math.min(1, level.value * 2),
+    transform: [{ translateY: size * (1 - level.value) }],
+  }));
+  // Counter-translate the artwork so only the clipping edge moves.
+  const liquid = useAnimatedStyle(() => ({
+    transform: [{ translateY: size * (level.value - 1) }],
   }));
   const width = (size * 36) / 42;
   return (
@@ -104,20 +122,23 @@ export function VesselIcon({
       </Svg>
       <Animated.View
         pointerEvents="none"
-        style={[
-          { position: 'absolute', bottom: 0, transformOrigin: 'bottom' },
-          fill,
-        ]}
+        style={[{ position: 'absolute', bottom: 0, overflow: 'hidden' }, fill]}
       >
-        <Svg width={width} height={size} viewBox="0 0 36 42">
-          <Path d={shape.fill} fill={t.accent} opacity={size > 70 ? 0.73 : 1} />
-          {size > 70 && (
-            <G fill="white" opacity={0.78}>
-              <Circle cx={20} cy={26} r={0.85} />
-              <Circle cx={18} cy={29} r={0.5} />
-            </G>
-          )}
-        </Svg>
+        <Animated.View style={liquid}>
+          <Svg width={width} height={size} viewBox="0 0 36 42">
+            <Path
+              d={shape.fill}
+              fill={t.accent}
+              opacity={size > 70 ? 0.73 : 1}
+            />
+            {size > 70 && (
+              <G fill="white" opacity={0.78}>
+                <Circle cx={20} cy={26} r={0.85} />
+                <Circle cx={18} cy={29} r={0.5} />
+              </G>
+            )}
+          </Svg>
+        </Animated.View>
       </Animated.View>
     </Animated.View>
   );
