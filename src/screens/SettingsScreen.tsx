@@ -1,3 +1,4 @@
+import * as Location from 'expo-location';
 import {
   exportBackup,
   pickBackup,
@@ -584,6 +585,20 @@ export function SettingsScreen() {
                   : notifee.openBatteryOptimizationSettings(),
             )
           }
+        />
+        <Item
+          title="Garden weather"
+          hint="Share rounded location with Open-Meteo while Garden is open"
+          icon="sprout"
+          checked={state.gardenWeather}
+          toggle={(enabled) => {
+            if (!enabled) return state.setGardenWeather(false);
+            perform(async () => {
+              const result = await Location.requestForegroundPermissionsAsync();
+              if (result.granted) state.setGardenWeather(true);
+              else if (!result.canAskAgain) await Linking.openSettings();
+            });
+          }}
         />
         <Item
           title="Motion & Gyroscope"

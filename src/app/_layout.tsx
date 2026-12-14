@@ -144,6 +144,15 @@ export default function RootLayout() {
             }}
           />
           <Tabs.Screen
+            name="garden"
+            options={{
+              title: 'Garden',
+              tabBarIcon: ({ color, focused }) => (
+                <TabGlyph name="sprout" focused={focused} color={String(color)} />
+              ),
+            }}
+          />
+          <Tabs.Screen
             name="analytics"
             options={{
               title: 'Insights',
@@ -202,7 +211,7 @@ function TabIndicator() {
   const [width, setWidth] = useState(0);
   const index = Math.max(
     0,
-    ['/', '/vessels', '/analytics', '/settings'].indexOf(path),
+    ['/', '/vessels', '/garden', '/analytics', '/settings'].indexOf(path),
   );
   // The leading edge travels faster, then the trailing edge catches up.
   // Both start from their current positions when a tap interrupts a slide.
@@ -220,7 +229,7 @@ function TabIndicator() {
   );
   const style = useAnimatedStyle(() => {
     const span = Math.min(1, Math.abs(lead.value - trail.value) * 3);
-    const center = ((lead.value + trail.value + 1) * width) / 8;
+    const center = ((lead.value + trail.value + 1) * width) / 10;
     return {
       transform: [
         { translateX: center - 27 },

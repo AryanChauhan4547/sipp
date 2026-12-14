@@ -1,0 +1,51 @@
+export const fruits = [
+  'Apple',
+  'Pear',
+  'Cherries',
+  'Orange',
+  'Plum',
+  'Peach',
+  'Mango',
+  'Lemon',
+  'Pomegranate',
+  'Fig',
+  'Avocado',
+  'Persimmon',
+];
+const extra = [
+  'Guava|Lychee|Apricot|Nectarine|Quince|Jamun|Loquat|Pomelo|Sapodilla|Custard apple|Mandarin|Jujube',
+  'Jackfruit|Rambutan|Longan|Mangosteen|Durian|Breadfruit|Starfruit|Amla|Bael|Wood apple|Kumquat|Tamarind',
+  'Mulberry|Rose apple|Wax apple|Bignay|Soursop|Cherimoya|Feijoa|Grapefruit|Lime|Kinnow|Yuzu|Buddha’s hand',
+  'Blood orange|Calamansi|Tangerine|Ugli fruit|Citron|Sudachi|Satsuma|Bergamot|Finger lime|Sweet lime|Tangelo|Kabosu',
+  'Asian pear|Damson|Mirabelle|Medlar|Crabapple|Greengage|Pluot|Aprium|White sapote|Black sapote|Canistel|Mamey sapote',
+  'Marang|Cempedak|Langsat|Santol|Kaffir lime|Indian jujube|Bilimbi|Ambarella|Surinam cherry|Jabuticaba|Lucuma|Malay apple',
+]
+  .join('|')
+  .split('|');
+export const monthly = fruits.concat(extra);
+export const berries = [
+  'Strawberry',
+  'Blueberry',
+  'Raspberry',
+  'Gooseberry',
+  'Blackberry',
+  'Redcurrant',
+  'Golden raspberry',
+  'Blackcurrant',
+  'White currant',
+  'Pink currant',
+  'Honeyberry',
+  'Cloudberry',
+  'Boysenberry',
+  'Loganberry',
+  'Tayberry',
+  'Lingonberry',
+  'Cranberry',
+  'Bilberry',
+  'Alpine strawberry',
+  'Pineberry',
+  'Black raspberry',
+  'Salmonberry',
+  'Huckleberry',
+  'Jostaberry',
+];

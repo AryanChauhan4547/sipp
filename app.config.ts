@@ -66,6 +66,17 @@ const config: ExpoConfig = {
   },
   plugins: [
     'expo-asset',
+    [
+      'expo-location',
+      {
+        locationWhenInUsePermission: 'Pip uses approximate location for local weather while Garden is open. Rounded coordinates are sent to Open-Meteo.',
+        locationAlwaysPermission: false,
+        locationAlwaysAndWhenInUsePermission: false,
+        isIosReducedAccuracyByDefault: true,
+        isAndroidForegroundServiceEnabled: false,
+        motionUsagePermission: 'Sipp uses gentle device motion to make the hydration water move with your phone.',
+      },
+    ],
     'expo-sharing',
     [
       'expo-audio',

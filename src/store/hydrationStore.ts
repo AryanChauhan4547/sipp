@@ -37,6 +37,9 @@ export function registerResetCleanup(fn: () => Promise<void>) {
 }
 
 export interface HydrationState extends Preferences {
+  gardenSeed: number;
+  gardenWeather: boolean;
+  setGardenWeather: (enabled: boolean) => void;
   configure: (settings: Partial<Preferences>) => void;
   resetAllData: () => Promise<void>;
   boost: (key: 'heatBoost' | 'workoutBoost') => void;
@@ -73,10 +76,15 @@ export const useHydrationStore = create<HydrationState>()(
   persist(
     (set, get) => ({
       ...defaults,
+      gardenSeed: Math.floor(Math.random() * 0x100000000),
+      gardenWeather: false,
+      setGardenWeather: (gardenWeather) => set({ gardenWeather }),
       configure: (settings) => set(settings),
       resetAllData: async () => {
         set({
           ...defaults,
+          gardenSeed: Math.floor(Math.random() * 0x100000000),
+          gardenWeather: false,
           dailyGoalMl: 3000,
           logs: [],
           earnedMilestones: [],
@@ -284,6 +292,8 @@ export const useHydrationStore = create<HydrationState>()(
         };
       },
       partialize: (state) => ({
+        gardenSeed: state.gardenSeed,
+        gardenWeather: state.gardenWeather,
         ...Object.fromEntries(
           Object.keys(defaults).map((k) => [k, state[k as keyof Preferences]]),
         ),
@@ -297,6 +307,12 @@ export const useHydrationStore = create<HydrationState>()(
     },
   ),
 );
+
+export function persistGardenSeed() {
+  useHydrationStore.setState({
+    gardenSeed: useHydrationStore.getState().gardenSeed,
+  });
+}
 
 let logSequence = 0;
 
