@@ -1,4 +1,8 @@
-import { defaultVessels, drinkVessels } from '../src/store/vessels';
+import {
+  defaultVessels,
+  drinkVessels,
+  waterVolumes,
+} from '../src/store/vessels';
 
 test.each([
   ['Water', 'Glass', 250],
@@ -28,4 +32,12 @@ it('keeps personal vessels untouched when the default cup is missing or resized'
     icon: 'glass',
     ml: 250,
   });
+});
+
+it('keeps Water shortcuts stable and lists custom sizes only once', () => {
+  expect(waterVolumes([])).toEqual([150, 250, 500]);
+  const custom = { label: 'Travel', icon: 'flask', ml: 625 } as const;
+  expect(waterVolumes([custom, custom, defaultVessels[0]])).toEqual([
+    150, 250, 500, 625,
+  ]);
 });

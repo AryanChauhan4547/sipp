@@ -66,3 +66,15 @@ export function drinkVessels(
   ) ?? { icon, ml, label };
   return [preferred, ...saved.filter((v) => v !== preferred)];
 }
+
+// Preserve the three familiar shortcuts, then offer the other saved sizes once.
+export function waterVolumes(vessels: readonly Vessel[]) {
+  return [
+    ...new Set([
+      150,
+      250,
+      500,
+      ...vessels.map((v) => v.ml).sort((a, b) => a - b),
+    ]),
+  ];
+}

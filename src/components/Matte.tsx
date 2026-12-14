@@ -67,6 +67,11 @@ export function Header({
   );
 }
 const icons = {
+  glass:
+    'M4 4Q12 1 20 4L17.5 20Q12 23 6.5 20ZM4 4Q12 7 20 4M6 11Q9 9 12 11T18 11',
+  trash: 'M3 6H21M9 6V3H15V6M6 6L7 21H17L18 6M10 10V17M14 10V17',
+  back: 'M15 5L8 12L15 19',
+  pen: 'M4 16L16 4Q18 2 20 4T20 8L8 20L3 21ZM14 6L18 10',
   mail: 'M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2ZM3 7l9 6 9-6',
   chevron: 'M9 5L16 12L9 19',
   heart: 'M12 21 3.6 12.5A5.6 5.6 0 0 1 12 5.1a5.6 5.6 0 0 1 8.4 7.4Z',

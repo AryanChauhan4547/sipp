@@ -6,35 +6,75 @@ import { useSippTheme } from '../theme/colors';
 import { calculateHydration, type DrinkType } from '../store/hydrationMath';
 import { highlight, nutrition } from '../store/nutrition';
 import { useHydrationStore } from '../store/hydrationStore';
-import { drinkVessels, type Vessel } from '../store/vessels';
+import { drinkVessels } from '../store/vessels';
 import { Text, Sheet, row, Icon } from './Matte';
-import { Choice, Action, Strip, VesselEditor } from './Controls';
-import { DrinkIcon, VesselIcon } from './CatalogIcons';
+import { Choice, Action } from './Controls';
+import { DrinkIcon } from './CatalogIcons';
 import { tick } from '../motion/feedback';
 
 export function Boosts() {
   const s = useHydrationStore();
+  const t = useSippTheme();
+  const { fontScale, width } = useWindowDimensions();
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-      {(['workoutBoost', 'heatBoost'] as const).map((k, i) => (
-        <Choice
-          key={k}
-          active={s[k]}
-          action={() => {
-            tick();
-            if (s[k]) {
-              s.configure({ [k]: false });
-              s.setDailyGoal(s.baseGoal);
-            } else s.boost(k);
-          }}
-          style={{ paddingHorizontal: 10 }}
-        >
-          <DrinkIcon type={k} size={21} />
-          <Text style={{ fontSize: 13, fontWeight: '500' }}>
-            {i ? 'Heat +400' : 'Workout +500'}
-          </Text>
-        </Choice>
-      ))}
+    <View style={{ gap: 9 }}>
+      <Text
+        style={{
+          fontSize: 12,
+          letterSpacing: 1.3,
+          fontWeight: '700',
+          color: t.inkMuted,
+        }}
+      >
+        DAILY GOAL BOOSTS
+      </Text>
+      <View style={{ ...row, flexWrap: 'wrap', rowGap: 8 }}>
+        {(['workoutBoost', 'heatBoost'] as const).map((k, i) => (
+          <View key={k} style={{ width: fontScale > 1.28 ? '100%' : '49%' }}>
+            <Choice
+              active={s[k]}
+              label={i ? 'Heat +400 ml' : 'Workout +500 ml'}
+              action={() => {
+                tick();
+                if (s[k]) {
+                  s.configure({ [k]: false });
+                  s.setDailyGoal(s.baseGoal);
+                } else s.boost(k);
+              }}
+              style={{
+                borderRadius: 13,
+                minHeight: width < 370 ? 54 : 68,
+                paddingHorizontal: width < 370 ? 6 : 10,
+                backgroundColor: s[k] ? t.accentSoft : t.surfaceRaised,
+              }}
+            >
+              <DrinkIcon type={k} size={width < 370 ? 22 : 28} />
+              <View style={{ flex: 1, gap: 3 }}>
+                <Text
+                  style={{ fontWeight: '600', fontSize: width < 370 ? 12 : 15 }}
+                >
+                  {i ? 'Heat' : 'Workout'}
+                </Text>
+                <Text style={{ fontSize: 12, color: t.inkMuted }}>
+                  {i ? '+400 ml' : '+500 ml'}
+                </Text>
+              </View>
+              <View
+                style={{
+                  width: 17,
+                  height: 17,
+                  borderRadius: 5,
+                  borderWidth: 1,
+                  borderColor: s[k] ? t.accent : t.inkFaint,
+                  backgroundColor: s[k] ? t.accent : t.surface,
+                }}
+              >
+                {s[k] && <Icon name="check" color={t.surface} size={15} />}
+              </View>
+            </Choice>
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
@@ -54,16 +94,10 @@ export function DrinkSheet({
     t = useSippTheme();
   const { width, fontScale } = useWindowDimensions();
   const compact = width < 370;
-  const [drink, choose] = useState<DrinkType>('Water'),
-    [editing, edit] = useState(false);
-  const [selected, setSelected] = useState<Vessel>();
-  const ordered = drinkVessels(drink, vessels);
-  const active = selected && vessels.includes(selected) ? selected : ordered[0];
-  const ml = active.ml;
+  const [drink, choose] = useState<DrinkType>('Water');
+  const ml = drinkVessels(drink, vessels)[0].ml;
   const catalog = DRINK_CATALOG[drink],
     warning = nutrition(drink, ml).sugarG > 30;
-  if (editing)
-    return <VesselEditor close={() => edit(false)} saved={setSelected} />;
   return (
     <Sheet
       title={custom ? 'Custom drink' : 'Drink'}
@@ -87,7 +121,7 @@ export function DrinkSheet({
           flexDirection: 'row',
           flexWrap: 'wrap',
           justifyContent: 'space-between',
-          rowGap: 7,
+          rowGap: 9,
         }}
       >
         {drinks.map((type) => {
@@ -102,13 +136,12 @@ export function DrinkSheet({
                 label={d.label + ' ' + d.factor.toFixed(1) + 'x'}
                 active={on}
                 action={() => {
-                  setSelected(undefined);
                   tick();
                   choose(type);
                 }}
                 style={{
                   paddingHorizontal: compact ? 5 : 9,
-                  minHeight: compact ? 49 : 54,
+                  minHeight: compact ? 54 : 68,
                   gap: compact ? 3 : 6,
                   borderRadius: 11,
                   ...(on
@@ -167,6 +200,7 @@ export function DrinkSheet({
           );
         })}
       </View>
+      <Boosts />
       <Animated.View
         key={drink + ml}
         entering={FadeInDown.duration(185)}
@@ -182,62 +216,17 @@ export function DrinkSheet({
           style={{
             fontSize: drink === 'soft_drink' && !compact ? 11 : 12,
             letterSpacing: drink === 'soft_drink' && !compact ? -0.18 : 0,
+            textAlign: 'center',
             lineHeight: 17,
             fontWeight: '500',
             color: warning ? matte.action[1] : matte.slate,
           }}
         >
-          {catalog.label} · {ml} ml → Net {calculateHydration(ml, drink)} ml
+          {ml} ml {catalog.label} · Net {calculateHydration(ml, drink)} ml
           {drink === 'soft_drink' && width / fontScale < 375 ? '\n' : ' · '}
           {highlight(drink, ml, true)}
         </Text>
       </Animated.View>
-      <View style={{ ...row, gap: 6 }}>
-        <Text
-          style={{ flex: 1, fontWeight: '600', fontSize: compact ? 13 : 15 }}
-        >
-          My vessels · {catalog.label}
-        </Text>
-        <Choice
-          action={() => edit(true)}
-          style={{
-            borderStyle: 'dashed',
-            borderRadius: 12,
-            minHeight: 35,
-            paddingHorizontal: 10,
-          }}
-        >
-          <Icon name="plus" size={15} color={t.ink} />
-          <Text style={{ fontSize: 13, fontWeight: '600' }}>Add / Edit</Text>
-        </Choice>
-      </View>
-      <Strip key={drink}>
-        {ordered.map((v, i) => (
-          <Choice
-            key={i}
-            active={v === active}
-            action={() => {
-              tick();
-              setSelected(v);
-            }}
-            style={{
-              borderRadius: 12,
-              paddingHorizontal: 10,
-              minHeight: 54,
-              ...(v === active ? { borderColor: t.ink, borderWidth: 1.5 } : {}),
-            }}
-          >
-            <VesselIcon icon={v.icon} active={v === active} size={30} />
-            <View style={{ gap: 2 }}>
-              <Text style={{ fontWeight: '600', fontSize: 13 }}>{v.label}</Text>
-              <Text style={{ fontSize: 12, color: t.inkMuted }}>
-                {v.ml.toLocaleString('en-US')} ml
-              </Text>
-            </View>
-          </Choice>
-        ))}
-      </Strip>
-      <Boosts />
     </Sheet>
   );
 }

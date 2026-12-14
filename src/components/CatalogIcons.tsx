@@ -95,7 +95,7 @@ export function VesselIcon({
         viewBox="0 0 36 42"
         fill="none"
         stroke={t.ink}
-        strokeWidth={1.65}
+        strokeWidth={size > 70 ? 0.95 : 1.65}
         strokeLinejoin="round"
         strokeLinecap="round"
       >
@@ -110,7 +110,13 @@ export function VesselIcon({
         ]}
       >
         <Svg width={width} height={size} viewBox="0 0 36 42">
-          <Path d={shape.fill} fill={t.accent} />
+          <Path d={shape.fill} fill={t.accent} opacity={size > 70 ? 0.73 : 1} />
+          {size > 70 && (
+            <G fill="white" opacity={0.78}>
+              <Circle cx={20} cy={26} r={0.85} />
+              <Circle cx={18} cy={29} r={0.5} />
+            </G>
+          )}
         </Svg>
       </Animated.View>
     </Animated.View>

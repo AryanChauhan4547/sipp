@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, useCallback } from 'react';
+import { useMemo, useEffect, useState, useRef, useCallback } from 'react';
 import { useLocalSearchParams, router } from 'expo-router';
 import { View, Pressable, AppState, Linking, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,6 +24,7 @@ import { DRINK_CATALOG, matte } from '../theme/tokens';
 import { Header, Text, Sheet, Legend, Icon, row } from '../components/Matte';
 import { MotionPressable } from '../components/Controls';
 import { DrinkSheet, Boosts } from '../components/DrinkSheet';
+import { waterVolumes } from '../store/vessels';
 import { VolumeDialer } from '../components/VolumeDialer';
 import { MultiDrinkArc } from '../components/MultiDrinkArc';
 import { LiquidWaveCanvas } from '../components/LiquidWaveCanvas';
@@ -36,8 +37,10 @@ export function HomeScreen() {
     insets = useSafeAreaInsets();
   const [{ width: w, height: h }, layout] = useState({ width: 0, height: 0 });
   const { customLog } = useLocalSearchParams<{ customLog?: string }>();
+  const steps = useMemo(() => waterVolumes(s.vessels), [s.vessels]);
   const drink = 'Water',
-    [ml, setMl] = useState(250),
+    [selection, setMl] = useState(250),
+    ml = steps.includes(selection) ? selection : 250,
     [localSheet, open] = useState(''),
     [undo, toast] = useState(''),
     [dismiss, hide] = useState(''),
@@ -329,7 +332,13 @@ export function HomeScreen() {
                 </Pressable>
               </Animated.View>
             )}
-            <VolumeDialer width={w - 2 * pad} onSelect={setMl} />
+            <VolumeDialer
+              key={steps.join(',')}
+              steps={steps}
+              initial={steps.indexOf(ml)}
+              width={w - 2 * pad}
+              onSelect={setMl}
+            />
             <View style={{ ...row, gap: 16 }}>
               <GestureDetector gesture={gesture}>
                 <Animated.View

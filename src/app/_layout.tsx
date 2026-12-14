@@ -1,12 +1,16 @@
+import { tick } from '../motion/feedback';
 import { springs } from '../motion/springs';
 import Animated, {
   FadeIn,
+  useReducedMotion,
+  withTiming,
+  Easing,
   useAnimatedStyle,
   withSpring,
 } from 'react-native-reanimated';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
-import { Tabs } from 'expo-router';
+import { Tabs, usePathname } from 'expo-router';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StatusBar } from 'expo-status-bar';
 import { useSippTheme } from '../theme/colors';
@@ -22,6 +26,7 @@ import { Icon, type IconName } from '../components/Matte';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function RootLayout() {
+  const reduced = useReducedMotion();
   const { bottom } = useSafeAreaInsets();
   const ready = useHydrationStore((s) => s.onboardingCompleted);
   useEffect(() => {
@@ -88,11 +93,20 @@ export default function RootLayout() {
 
       <Animated.View entering={FadeIn.duration(400)} style={{ flex: 1 }}>
         <Tabs
+          screenListeners={({ navigation }) => ({
+            tabPress: () => {
+              if (!navigation.isFocused() && !reduced) tick();
+            },
+          })}
           screenOptions={{
             headerShown: false,
             sceneStyle: { backgroundColor: theme.background },
-            animation: 'fade',
-            transitionSpec: { animation: 'timing', config: { duration: 180 } },
+            animation: reduced ? 'none' : 'shift',
+            tabBarBackground: renderIndicator,
+            transitionSpec: {
+              animation: 'timing',
+              config: { duration: reduced ? 0 : 245 },
+            },
             tabBarActiveTintColor: theme.accent,
             tabBarInactiveTintColor: theme.inkFaint,
             tabBarHideOnKeyboard: true,
@@ -114,6 +128,19 @@ export default function RootLayout() {
               title: 'Today',
               tabBarIcon: ({ color, focused }) => (
                 <TabGlyph name="drop" focused={focused} color={String(color)} />
+              ),
+            }}
+          />
+          <Tabs.Screen
+            name="vessels"
+            options={{
+              title: 'My Vessels',
+              tabBarIcon: ({ color, focused }) => (
+                <TabGlyph
+                  name="glass"
+                  focused={focused}
+                  color={String(color)}
+                />
               ),
             }}
           />
@@ -160,6 +187,51 @@ function TabGlyph({
   return (
     <Animated.View style={style}>
       <Icon name={name} size={23} color={color} />
+    </Animated.View>
+  );
+}
+
+function renderIndicator() {
+  return <TabIndicator />;
+}
+function TabIndicator() {
+  const t = useSippTheme();
+  const path = usePathname();
+  const [width, setWidth] = useState(0);
+  const index = Math.max(
+    0,
+    ['/', '/vessels', '/analytics', '/settings'].indexOf(path),
+  );
+  const style = useAnimatedStyle(() => ({
+    transform: [
+      {
+        translateX: withTiming(((index + 0.5) * width) / 4 - 27, {
+          duration: 260,
+          easing: Easing.bezier(0.22, 1, 0.36, 1),
+        }),
+      },
+    ],
+  }));
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={{ flex: 1, backgroundColor: t.surface }}
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+    >
+      {width > 0 && (
+        <Animated.View
+          style={[
+            {
+              width: 54,
+              height: 36,
+              borderRadius: 20,
+              marginTop: 10,
+              backgroundColor: t.accentSoft,
+            },
+            style,
+          ]}
+        />
+      )}
     </Animated.View>
   );
 }

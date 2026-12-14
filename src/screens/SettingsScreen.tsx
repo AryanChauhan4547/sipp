@@ -46,7 +46,7 @@ import {
   hasWidgetBridge,
 } from '../services/notifications';
 import { permissionLabel } from '../store/summary';
-import { Chip, Vessels } from '../components/Controls';
+import { Chip } from '../components/Controls';
 import {
   Header,
   Text,
@@ -629,6 +629,7 @@ export function SettingsScreen() {
           onPress={() => show('Wake & Sleep')}
         />
         <Item
+          last
           title="Smart Reset Reminders"
           value={'Every ' + duration(r.intervalMinutes)}
           checked={r.enabled && state.smartResetOnLog}
@@ -645,16 +646,6 @@ export function SettingsScreen() {
               state.setReminderSettings({ enabled: v });
             })
           }
-        />
-        <Vessels
-          trigger={(open) => (
-            <Item
-              title="My Vessels"
-              value={state.vessels.length + ' saved'}
-              last
-              onPress={open}
-            />
-          )}
         />
       </Group>
       <BackupSection />

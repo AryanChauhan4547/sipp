@@ -11,12 +11,14 @@ import Animated, {
 } from 'react-native-reanimated';
 import { springs } from '../motion/springs';
 import { tick } from '../motion/feedback';
-const steps = [150, 250, 500];
+
 function NumberCell({
+  value,
   index,
   pos,
   width,
 }: {
+  value: number;
   index: number;
   pos: SharedValue<number>;
   width: number;
@@ -35,7 +37,7 @@ function NumberCell({
         {
           position: 'absolute',
           color: 'white',
-          fontSize: width * 0.37,
+          fontSize: width * (value >= 1000 ? 0.32 : 0.37),
           fontWeight: '700',
           fontVariant: ['tabular-nums'],
           width,
@@ -44,19 +46,23 @@ function NumberCell({
         style,
       ]}
     >
-      {steps[index]}
+      {value}
     </Animated.Text>
   );
 }
 export function VolumeDialer({
   width,
+  steps,
+  initial,
   onSelect,
 }: {
   width: number;
+  steps: number[];
+  initial: number;
   onSelect: (n: number) => void;
 }) {
-  const pos = useSharedValue(1),
-    start = useSharedValue(1),
+  const pos = useSharedValue(initial),
+    start = useSharedValue(initial),
     cell = (width - 80) / 3;
   function snap(value: number) {
     'worklet';
@@ -116,7 +122,7 @@ export function VolumeDialer({
             }}
           >
             {steps.map((n, i) => (
-              <NumberCell key={n} index={i} pos={pos} width={cell} />
+              <NumberCell value={n} key={n} index={i} pos={pos} width={cell} />
             ))}
             {[-1, 1].map((d) => (
               <View
