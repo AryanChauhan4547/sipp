@@ -6,7 +6,7 @@ import { useSippTheme } from '../theme/colors';
 import { calculateHydration, type DrinkType } from '../store/hydrationMath';
 import { highlight, nutrition } from '../store/nutrition';
 import { useHydrationStore } from '../store/hydrationStore';
-import type { Vessel } from '../store/vessels';
+import { drinkVessels, type Vessel } from '../store/vessels';
 import { Text, Sheet, row, Icon } from './Matte';
 import { Choice, Action, Strip, VesselEditor } from './Controls';
 import { DrinkIcon, VesselIcon } from './CatalogIcons';
@@ -57,20 +57,11 @@ export function DrinkSheet({
   const [drink, choose] = useState<DrinkType>('Water'),
     [editing, edit] = useState(false);
   const [selected, setSelected] = useState<Vessel>();
-  const defaultMl = drink === 'soft_drink' ? 330 : 250;
-  const active =
-    selected && vessels.includes(selected)
-      ? selected
-      : vessels.find((v) => v.ml === defaultMl);
-  const ml = active?.ml ?? defaultMl;
+  const ordered = drinkVessels(drink, vessels);
+  const active = selected && vessels.includes(selected) ? selected : ordered[0];
+  const ml = active.ml;
   const catalog = DRINK_CATALOG[drink],
     warning = nutrition(drink, ml).sugarG > 30;
-  const ordered =
-    drink === 'soft_drink'
-      ? [...vessels].sort(
-          (a, b) => Number(b.icon === 'can') - Number(a.icon === 'can'),
-        )
-      : vessels;
   if (editing)
     return <VesselEditor close={() => edit(false)} saved={setSelected} />;
   return (

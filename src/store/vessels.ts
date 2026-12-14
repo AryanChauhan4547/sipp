@@ -40,3 +40,29 @@ export function resolveVesselIcon(key: string): VesselIconKey {
       return 'glass';
   }
 }
+
+const drinkDefaults = {
+  Water: 'glass',
+  Milk: 'glass',
+  Electrolytes: 'glass',
+  Tea: 'cup',
+  Coffee: 'cup',
+  soft_drink: 'can',
+} as const satisfies Record<
+  import('./hydrationMath').DrinkType,
+  keyof typeof capacities
+>;
+
+// A quick serving stays available even after its saved vessel was edited or removed.
+export function drinkVessels(
+  drink: keyof typeof drinkDefaults,
+  saved: readonly Vessel[],
+): Vessel[] {
+  const icon = drinkDefaults[drink];
+  const ml = capacities[icon];
+  const label = vesselNames[icon];
+  const preferred = saved.find(
+    (v) => v.icon === icon && v.ml === ml && v.label === label,
+  ) ?? { icon, ml, label };
+  return [preferred, ...saved.filter((v) => v !== preferred)];
+}
