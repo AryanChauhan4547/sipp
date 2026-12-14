@@ -1,6 +1,9 @@
 import notifee, { EventType } from '@notifee/react-native';
 import {
   handleNotificationEvent,
+  REMINDER_CHANNEL_ID,
+  PROGRESS_CHANNEL_ID,
+  testReminder,
   reconcileWidgets,
   requestReminderPermission,
   refreshHydrationNotifications,
@@ -34,10 +37,10 @@ jest.mock('@notifee/react-native', () => ({
     getDisplayedNotifications: async () => [],
     cancelNotification: jest.fn(),
     requestPermission: jest.fn().mockRejectedValue(Error('denied')),
-    getNotificationSettings: async () => ({
+    getNotificationSettings: jest.fn(async () => ({
       authorizationStatus: 1,
       android: { alarm: 0 },
-    }),
+    })),
     displayNotification: jest.fn(),
     createTriggerNotification: jest.fn(),
   },
@@ -112,4 +115,67 @@ it('schedules the widget snooze with Notifee and acknowledges it only after sche
   } finally {
     widget.snooze.mockReturnValue(0);
   }
+});
+
+it('uses the audible, vibrating channel for reminders and snoozes only', async () => {
+  store.getState().addDrink('Water', 250);
+  await refreshHydrationNotifications();
+  await handleNotificationEvent(EventType.ACTION_PRESS, {
+    pressAction: { id: 'sipp-snooze-15' },
+  });
+  const alert = {
+    importance: 4,
+    sound: 'default',
+    vibrationPattern: [10, 260, 140, 320],
+  };
+  expect(notifee.createChannel).toHaveBeenCalledWith(
+    expect.objectContaining({
+      ...alert,
+      id: REMINDER_CHANNEL_ID,
+      vibration: true,
+    }),
+  );
+  expect(notifee.createChannel).toHaveBeenCalledWith(
+    expect.objectContaining({
+      id: PROGRESS_CHANNEL_ID,
+      vibration: false,
+      sound: undefined,
+    }),
+  );
+  expect(notifee.createTriggerNotification).toHaveBeenCalledTimes(2);
+  for (const [n] of jest.mocked(notifee.createTriggerNotification).mock.calls) {
+    expect(n.android).toMatchObject({
+      ...alert,
+      channelId: REMINDER_CHANNEL_ID,
+    });
+  }
+  expect(
+    jest.mocked(notifee.displayNotification).mock.calls[0][0].android,
+  ).toMatchObject({ channelId: PROGRESS_CHANNEL_ID, onlyAlertOnce: true });
+});
+
+it('previews the same channel without adding logs or rescheduling reminders', async () => {
+  await testReminder();
+  const preview = jest.mocked(notifee.displayNotification).mock.calls[0][0];
+  expect(preview.android).toMatchObject({
+    channelId: REMINDER_CHANNEL_ID,
+    sound: 'default',
+  });
+  expect(preview.ios?.sound).toEqual('default');
+  await handleNotificationEvent(EventType.DELIVERED, { notification: preview });
+  expect(store.getState().logs).toEqual([]);
+  expect(notifee.createTriggerNotification).not.toHaveBeenCalled();
+});
+
+it('restores scheduling once when permission is granted outside Sipp', async () => {
+  const status = await notifee.getNotificationSettings();
+  jest.mocked(notifee.getNotificationSettings).mockResolvedValueOnce({
+    ...status,
+    authorizationStatus: 0,
+  });
+  await refreshHydrationNotifications();
+  expect(notifee.createTriggerNotification).not.toHaveBeenCalled();
+  await reconcileWidgets();
+  await reconcileWidgets();
+  expect(notifee.createTriggerNotification).toHaveBeenCalledTimes(1);
 });

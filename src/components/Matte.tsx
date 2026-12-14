@@ -67,6 +67,7 @@ export function Header({
   );
 }
 const icons = {
+  mail: 'M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2ZM3 7l9 6 9-6',
   chevron: 'M9 5L16 12L9 19',
   heart: 'M12 21 3.6 12.5A5.6 5.6 0 0 1 12 5.1a5.6 5.6 0 0 1 8.4 7.4Z',
   copy: 'M9 8h10q2 0 2 2v10q0 2-2 2H9q-2 0-2-2V10q0-2 2-2ZM16 5V4q0-2-2-2H5Q3 2 3 4v10q0 2 1 2',

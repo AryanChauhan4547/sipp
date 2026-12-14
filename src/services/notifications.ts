@@ -26,6 +26,11 @@ export { hasWidgetBridge } from '../native/sippWidgetBridge';
 export const REMINDER_CHANNEL_ID = 'sipp-hydration-reminders';
 export const PROGRESS_CHANNEL_ID = 'sipp-hydration-progress';
 export const PROGRESS_NOTIFICATION_ID = 'sipp-hydration-progress';
+const reminderAlert = {
+  importance: AndroidImportance.HIGH,
+  sound: 'default',
+  vibrationPattern: [10, 260, 140, 320],
+};
 const REMINDER_ID_PREFIX = 'sipp-reminder-';
 const SNOOZE_NOTIFICATION_ID = 'sipp-reminder-snooze';
 const REMINDER_ACTION_ADD = 'sipp-add-250';
@@ -41,15 +46,16 @@ export async function resetNativeData() {
   if (results.some((r) => r.status === 'rejected'))
     throw Error('Native cleanup failed');
 }
+let lastPermission: boolean | undefined;
 let refreshQueue: Promise<void> = Promise.resolve();
 
 export async function ensureNotificationChannels(): Promise<void> {
+  if (Platform.OS !== 'android') return;
   await notifee.createChannel({
     id: REMINDER_CHANNEL_ID,
     name: 'Hydration reminders',
     description: 'Timely reminders to log a drink.',
-    importance: AndroidImportance.HIGH,
-    sound: 'default',
+    ...reminderAlert,
     vibration: true,
   });
   await notifee.createChannel({
@@ -64,7 +70,9 @@ export async function ensureNotificationChannels(): Promise<void> {
 }
 
 export async function requestReminderPermission(): Promise<boolean> {
-  const settings = await notifee.requestPermission().catch(() => null);
+  const settings = await notifee
+    .requestPermission({ alert: true, sound: true })
+    .catch(() => null);
   if (!settings) return false;
   return (
     settings.authorizationStatus === AuthorizationStatus.AUTHORIZED ||
@@ -101,6 +109,7 @@ export function refreshHydrationNotifications(keepTime = false): Promise<void> {
           AuthorizationStatus.AUTHORIZED ||
         notificationSettings.authorizationStatus ===
           AuthorizationStatus.PROVISIONAL;
+      lastPermission = notificationsAllowed;
       if (!notificationsAllowed || !state.onboardingCompleted) {
         syncWidget(0, [], snooze);
         await notifee.cancelNotification(PROGRESS_NOTIFICATION_ID);
@@ -239,6 +248,7 @@ function reminderNotification(id = `${REMINDER_ID_PREFIX}${Date.now()}`) {
     body: 'Log a drink to keep your hydration on track.',
     data: { kind: 'hydration-reminder' },
     android: {
+      ...reminderAlert,
       channelId: REMINDER_CHANNEL_ID,
       category: AndroidCategory.REMINDER,
       pressAction: { id: 'open' },
@@ -249,6 +259,27 @@ function reminderNotification(id = `${REMINDER_ID_PREFIX}${Date.now()}`) {
       autoCancel: true,
     },
   };
+}
+
+// A preview uses the real alert channel but never advances the reminder schedule.
+export async function testReminder(): Promise<void> {
+  await ensureNotificationChannels();
+  await notifee.displayNotification({
+    id: 'sipp-preview',
+    title: 'Sipp · Test reminder',
+    body: 'This is how your hydration reminders will sound.',
+    android: {
+      ...reminderAlert,
+      channelId: REMINDER_CHANNEL_ID,
+      category: AndroidCategory.REMINDER,
+      pressAction: { id: 'open' },
+      autoCancel: true,
+    },
+    ios: {
+      sound: 'default',
+      foregroundPresentationOptions: { sound: true, banner: true, list: true },
+    },
+  });
 }
 
 export async function handleNotificationEvent(
@@ -306,7 +337,16 @@ export async function handleNotificationEvent(
 export async function reconcileWidgets() {
   if (Platform.OS !== 'android') return;
   const count = consumePendingWidgetLogs();
-  if (count || getPendingReminderSnooze())
+  // A permission granted via system Settings does not change the persisted toggle.
+  const { authorizationStatus } = await notifee.getNotificationSettings();
+  const allowed =
+    authorizationStatus === AuthorizationStatus.AUTHORIZED ||
+    authorizationStatus === AuthorizationStatus.PROVISIONAL;
+  if (
+    count ||
+    getPendingReminderSnooze() ||
+    (lastPermission !== undefined && allowed !== lastPermission)
+  )
     await refreshHydrationNotifications(true);
 }
 

@@ -4,6 +4,7 @@ import {
   BackupTooLarge,
 } from '../services/backupFiles';
 import { restoredState, type HydrationBackup } from '../utils/hydrationBackup';
+import * as Clipboard from 'expo-clipboard';
 import { DeveloperSupport } from '../components/DeveloperSupport';
 import { version } from '../../package.json';
 import {
@@ -30,12 +31,18 @@ import { springs } from '../motion/springs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
 import { Gyroscope } from 'expo-sensors';
-import notifee, { AuthorizationStatus } from '@notifee/react-native';
+import notifee, {
+  AuthorizationStatus,
+  AndroidImportance,
+  IOSNotificationSetting,
+} from '@notifee/react-native';
 import { liveActivityBridge } from '../native/liveActivity';
 import {
   getExactAlarmPermissionState,
   openExactAlarmSettings,
   requestReminderPermission,
+  REMINDER_CHANNEL_ID,
+  testReminder,
   hasWidgetBridge,
 } from '../services/notifications';
 import { permissionLabel } from '../store/summary';
@@ -184,7 +191,7 @@ function Item({
           <Text style={{ fontSize: 14.5, color: danger ? t.danger : t.ink }}>
             {title}
           </Text>
-          {hint && (
+          {!!hint && (
             <Text style={{ color: t.inkMuted, fontSize: 12 }}>{hint}</Text>
           )}
         </View>
@@ -343,6 +350,7 @@ function BackupSection() {
 }
 const initial = {
   notify: null as boolean | null,
+  alertHint: '',
   background: null as boolean | null,
   exact: null as boolean | null,
   gyro: false,
@@ -361,19 +369,42 @@ export function SettingsScreen() {
     [draft, edit] = useState('');
   const refresh = useCallback(async () => {
     if (!android && !ios) return;
-    const [settings, gyro, exact, background, live] = await Promise.all([
-      notifee.getNotificationSettings().catch(() => null),
-      Gyroscope.isAvailableAsync().catch(() => false),
-      getExactAlarmPermissionState().catch(() => null),
-      android
-        ? notifee
-            .isBatteryOptimizationEnabled()
-            .then((b) => !b)
-            .catch(() => null)
-        : liveActivityBridge.timeSensitive(),
-      ios ? liveActivityBridge.isAvailable() : hasWidgetBridge(),
-    ]);
+    const [settings, gyro, exact, background, live, channel] =
+      await Promise.all([
+        notifee.getNotificationSettings().catch(() => null),
+        Gyroscope.isAvailableAsync().catch(() => false),
+        getExactAlarmPermissionState().catch(() => null),
+        android
+          ? notifee
+              .isBatteryOptimizationEnabled()
+              .then((b) => !b)
+              .catch(() => null)
+          : liveActivityBridge.timeSensitive(),
+        ios ? liveActivityBridge.isAvailable() : hasWidgetBridge(),
+        android
+          ? notifee.getChannel(REMINDER_CHANNEL_ID).catch(() => null)
+          : null,
+      ]);
+    let alertHint = '';
+    if (settings?.authorizationStatus === AuthorizationStatus.PROVISIONAL) {
+      alertHint = 'Quiet delivery';
+    } else if (
+      settings?.authorizationStatus === AuthorizationStatus.AUTHORIZED
+    ) {
+      if (channel?.blocked) alertHint = 'Reminders blocked';
+      else if (
+        channel &&
+        ((channel.importance ?? AndroidImportance.DEFAULT) <
+          AndroidImportance.DEFAULT ||
+          !(channel.soundURI || channel.sound))
+      )
+        alertHint = 'Sound off';
+      else if (channel?.vibration === false) alertHint = 'Vibration off';
+      else if (ios && settings.ios.sound === IOSNotificationSetting.DISABLED)
+        alertHint = 'Sound off';
+    }
     update({
+      alertHint,
       notify: settings
         ? [
             AuthorizationStatus.AUTHORIZED,
@@ -414,10 +445,27 @@ export function SettingsScreen() {
       .then(refresh)
       .catch(() => E('Open Sipp in system settings to change access.'));
   }
+  async function preview() {
+    setNotice('');
+    try {
+      if (!device.notify && !(await requestReminderPermission())) {
+        setNotice('Allow notifications in system settings to test reminders.');
+        return;
+      }
+      await refresh();
+      await testReminder();
+    } catch {
+      setNotice(
+        'Unable to play a test reminder. Check your notification settings.',
+      );
+    }
+  }
   async function notify() {
     if (device.notify || !(await requestReminderPermission()))
       await (android
-        ? notifee.openNotificationSettings()
+        ? notifee.openNotificationSettings(
+            device.notify ? REMINDER_CHANNEL_ID : undefined,
+          )
         : Linking.openSettings());
     else state.setReminderSettings({ enabled: true });
   }
@@ -434,21 +482,30 @@ export function SettingsScreen() {
         ),
       );
   }
+  async function emailSupport() {
+    setNotice('');
+    try {
+      // Keep the original tap gesture and allow composing a draft offline.
+      if (Platform.OS === 'web') window.location.assign(CONTACT_URL);
+      else await Linking.openURL(CONTACT_URL);
+    } catch {
+      setNotice(
+        'No mail app opened. Copy the email address and paste it into your mail app.',
+      );
+    }
+  }
+  async function copyEmail() {
+    const copied = await Clipboard.setStringAsync(SUPPORT_EMAIL).catch(
+      () => false,
+    );
+    setNotice(copied ? 'Email address copied' : SUPPORT_EMAIL);
+  }
   async function openPage(url: string) {
     setNotice('');
+    const fallback =
+      url === PRIVACY_POLICY_URL ? 'Privacy Policy' : 'Help & FAQ';
     if (await isOffline()) {
-      setNotice(
-        'You’re offline. Connect to Wi-Fi or mobile data to open this link.',
-      );
-      if (url === PRIVACY_POLICY_URL) show('Privacy Policy');
-      return;
-    }
-    if (url === CONTACT_URL) {
-      try {
-        await Linking.openURL(CONTACT_URL);
-      } catch {
-        setNotice('No email app available. Write to ' + SUPPORT_EMAIL + '.');
-      }
+      show(fallback);
       return;
     }
     const controller = new AbortController();
@@ -461,8 +518,7 @@ export function SettingsScreen() {
       if (!response.ok) throw new Error('Page unavailable');
       await Linking.openURL(url);
     } catch {
-      if (url === PRIVACY_POLICY_URL) show('Privacy Policy');
-      else setNotice('Support page unavailable. You can email us below.');
+      show(fallback);
     } finally {
       clearTimeout(timeout);
     }
@@ -497,8 +553,15 @@ export function SettingsScreen() {
         <Item
           title="Notifications"
           icon="bell"
-          status={device.notify}
-          value={permissionLabel(device.notify, 'Allowed', 'Turn On')}
+          hint={
+            device.alertHint ? device.alertHint + ' · tap to change' : undefined
+          }
+          status={device.alertHint ? false : device.notify}
+          value={
+            device.alertHint
+              ? 'Review'
+              : permissionLabel(device.notify, 'Allowed', 'Turn On')
+          }
           allow={ios || android}
           onPress={() => perform(notify)}
         />
@@ -722,14 +785,51 @@ export function SettingsScreen() {
                 }}
               />
             ))}
-          {modal === 'Privacy Policy & Support' && (
-            <>
-              <Chip
-                label="Privacy Policy"
-                action={() => void openPage(PRIVACY_POLICY_URL)}
+          {modal === 'Smart Reset Reminders' && (android || ios) && (
+            <View style={{ gap: 10, marginTop: 6 }}>
+              <Item
+                title="Test reminder"
+                icon="bell"
+                last
+                onPress={() => void preview()}
               />
-              <Chip label="Support" action={() => void openPage(SUPPORT_URL)} />
-            </>
+              <Text
+                accessibilityLiveRegion="polite"
+                style={{ color: theme.inkMuted, fontSize: 13, lineHeight: 18 }}
+              >
+                {notice ||
+                  (device.alertHint &&
+                    device.alertHint + ' · Check Notifications in Settings.') ||
+                  'Plays once without changing your schedule. Sound and vibration follow your phone settings.'}
+              </Text>
+            </View>
+          )}
+          {modal === 'Privacy Policy & Support' && (
+            <View>
+              <Item
+                title="Privacy Policy"
+                onPress={() => void openPage(PRIVACY_POLICY_URL)}
+              />
+              <Item
+                title="Help & FAQ"
+                last
+                onPress={() => void openPage(SUPPORT_URL)}
+              />
+            </View>
+          )}
+          {modal === 'Help & FAQ' && (
+            <View style={{ gap: 10 }}>
+              <Text style={{ fontWeight: '600' }}>Missing reminders?</Text>
+              <Text>
+                Allow notifications and check sound, vibration and quiet hours.
+                Reminders pause when you reach your goal.
+              </Text>
+              <Text style={{ fontWeight: '600' }}>Moving to a new phone?</Text>
+              <Text>
+                Use Export Backup (JSON) in Settings. Choose Restore from Backup
+                on your new phone.
+              </Text>
+            </View>
           )}
           {modal === 'Privacy Policy' && (
             <Text>
@@ -739,29 +839,62 @@ export function SettingsScreen() {
               in Settings. Backups and exported files are separate.
             </Text>
           )}
-          {(modal === 'Privacy Policy & Support' ||
-            modal === 'Privacy Policy') && (
+          {[
+            'Privacy Policy & Support',
+            'Privacy Policy',
+            'Help & FAQ',
+          ].includes(modal) && (
             <>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void emailSupport()}
+                style={({ pressed }) => ({
+                  ...row,
+                  justifyContent: 'center',
+                  gap: 9,
+                  paddingVertical: 15,
+                  borderRadius: 14,
+                  backgroundColor: theme.ink,
+                  opacity: pressed ? 0.8 : 1,
+                })}
+              >
+                <Icon name="mail" size={19} color={theme.surface} />
+                <Text
+                  style={{
+                    fontSize: 16,
+                    fontWeight: '600',
+                    color: theme.surface,
+                  }}
+                >
+                  Email support
+                </Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                style={{
+                  ...row,
+                  justifyContent: 'center',
+                  gap: 7,
+                  minHeight: 44,
+                }}
+                onPress={() => void copyEmail()}
+              >
+                <Icon name="copy" size={16} color={theme.accent} />
+                <Text style={{ color: theme.accent }}>Copy email address</Text>
+              </Pressable>
               {!!notice && (
                 <Text
+                  selectable
                   accessibilityLiveRegion="polite"
-                  style={{ color: theme.inkMuted }}
+                  style={{
+                    color: theme.inkMuted,
+                    textAlign: 'center',
+                    paddingBottom: 10,
+                  }}
                 >
                   {notice}
                 </Text>
               )}
-              <Pressable
-                accessibilityRole="link"
-                style={{ paddingVertical: 12 }}
-                onPress={() => void openPage(CONTACT_URL)}
-              >
-                <Text
-                  selectable
-                  style={{ textAlign: 'center', color: theme.accent }}
-                >
-                  {SUPPORT_EMAIL}
-                </Text>
-              </Pressable>
             </>
           )}
           {modal === 'Reset All Data' && (
