@@ -1,7 +1,9 @@
 // Offline canvas shared by the sandboxed web frame and native WebView.
 // Only aggregate growth, catalog indices and current conditions enter the frame.
+import type { GardenEvent } from './events';
 import type { Conditions } from './weather';
 export type Scene = {
+  eventData: GardenEvent;
   month: number;
   tree: number;
   berryId: number;
@@ -32,10 +34,13 @@ const {
   target,
   health,
   progress,
-  weather,
-  forecast,
+  weather: observation,
+  eventData,
+  forecast: measured,
   reduced,
 } = state;
+const weather = eventData ? (eventData.stage==='Afterglow'?'Clear':eventData.effect) : observation;
+const forecast = eventData ? null : measured;
 const current = () => tree;
 const variety =
   berryId < 8
@@ -382,6 +387,64 @@ function fruit(x, y, s, i) {
   leaf(3, -20, 17, 0.24, i);
   c.restore();
 }
+// The event sky sits behind the trees. The real observation remains in the app header.
+function storySky(){
+ if(!eventData)return
+ const {name,tier,stage}=eventData
+ const peak=stage==='Peak'
+ const fading=stage==='Afterglow'
+ c.save()
+ c.globalAlpha=peak?1:.65
+ if(tier==='Monthly'){
+   c.fillStyle=grad(0,355,'#0d1846',fading?'#f6ad8c77':'#3d437766')
+   c.fillRect(0,0,440,355)
+   for(let i=0;i<62;i++){
+     const r=1+.6*sin(time*2+i)
+     oval(i*137%440,(i*i*37)%202,r,r,'#fff6cd')
+   }
+ }
+ if(name==='Aurora snowfall'){
+   for(let band=0;band<3;band++){
+     const y=85+band*34+18*sin(time*.6+band)
+     c.fillStyle=grad(0,y+36,'#4e77ff00',['#51ffe9cc','#b68bffa6','#80ffc887'][band])
+     c.beginPath()
+     c.moveTo(0,0)
+     c.lineTo(0,y)
+     c.bezierCurveTo(145,y+95*sin(time*.45+band),265,y-88,440,y+18)
+     c.lineTo(440,0)
+     c.fill()
+   }
+ }
+ if(name==='Midnight meteors'||(tier==='Monthly'&&fading)){
+   for(let i=0;i<(peak?8:3);i++){
+     const u=(time*.36+i*.347)%1,x=(i*113)%550+90-u*350,y=u*255
+     c.globalAlpha=sin(pi*u)
+     line(x,y,x+43,y-31,x+87,y-63,1.8,'#ffe8b390')
+     oval(x,y,3,3,'#fffce2')
+   }
+ }
+ if(name==='Moonlit lanterns'){
+   for(let i=0;i<13;i++){
+    const x=(i*137)%440+14*sin(time+i),y=340-(i*73+time*(12+i%7))%380
+    const glow=c.createRadialGradient(x,y,1,x,y,28)
+    glow.addColorStop(0,'#ffcd58b0');glow.addColorStop(1,'#ffcd5800')
+    oval(x,y,28,28,glow);oval(x,y,7,10,'#ffad43');oval(x,y+6,5,3,'#fff5a3')
+   }
+ }
+ if(name==='Rainbow rain'||(name==='Sun shower'&&fading)){
+  c.globalAlpha=fading?.85:.5
+  ;['#ff776e','#ffb555','#ffe989','#84dc99','#74bff1','#b99bec'].forEach((tone,i)=>{
+    c.beginPath();c.arc(234,256,209-i*7,pi,2*pi);c.strokeStyle=tone;c.lineWidth=7;c.stroke()
+  })
+ }
+ if(name==='Whirling petals'||name==='Golden gusts'){
+   for(let i=0;i<40;i++){
+    const a=time*1.1+i*.35
+    oval(222+180*sin(a),175+46*Math.cos(a)+i*2,6,3,name==='Golden gusts'?'#ffb13d':'#ffb5d7',a)
+   }
+ }
+ c.restore()
+}
 function draw(ms) {
   if (!reduced && ms - last < 15) return requestAnimationFrame(draw);
   time = reduced ? 0 : ms / 1000;
@@ -401,6 +464,7 @@ function draw(ms) {
   c.fillStyle = 'rgba(12,24,72,' + 0.66 * dark + ')';
   c.fillRect(0, 0, 440, 440);
   c.save();
+  storySky();
   c.translate(174, 373);
   c.scale(0.86, 0.94);
   c.translate(-220, -370);
@@ -564,11 +628,15 @@ function draw(ms) {
       (forecast && forecast.temperature_2m < 5);
   const gust = has('Wind', 'Heavy rain') || forecast?.wind_speed_10m >= 25,
     hot = has('Summer'),
-    startled = !reduced && has('Thunderstorm') && time % 8 < 0.85;
+    startled = !reduced && ((has('Thunderstorm') && time % 8 < 0.85) ||
+       (eventData?.mood === 'Startled' && time % 6 < 1.35));
+  const curious=eventData?.mood==='Curious', content=eventData?.mood==='Content';
+  const delight=eventData?.mood==='Delighted' ? .45+.38*sin(time*1.6) : 0;
   const tP = reduced ? 0 : time;
   oval(341, 400, 69, 10, '#254a4938');
   c.save();
-  c.translate(341, 402);
+  c.translate(341, 402 - (startled ? 5 : 0));
+  if(curious)c.rotate(-.12);
   c.rotate(gust ? -0.105 + 0.04 * sin(tP * 5) : 0.016 * sin(tP * 2));
   if (cold) c.translate(1.45 * sin(tP * 26), 0);
   const squash = startled ? 0.9 : 1 + 0.012 * sin(tP * 2.5);
@@ -693,21 +761,23 @@ function draw(ms) {
     c.restore();
   }
   let blink = clamp(Math.abs(sin(time * 0.91)) * 19),
-    joy = Math.max(pulse, clamp(1 - (time - shower) / 1.4)),
-    sleep = !startled && dark > 0.8 && joy < 0.1;
+    joy = Math.max(delight, pulse, clamp(1 - (time - shower) / 1.4)),
+    sleep = !startled && (!eventData || content) && dark > 0.8 && joy < 0.1;
   for (let s of [-1, 1]) {
     let x = 220 + s * 26,
       y = 359 + 1.3 * sin(time * 2.5);
     oval(x + s * 10, y + 11, 9, 4.8, '#ffb09d');
-    if (sleep || gust || joy > 0.35 || blink < 0.1)
+    if (!startled && (sleep || content || (gust && !curious) || joy > 0.35 || blink < 0.1))
       line(x - 8, y, x, y + (sleep ? 9 : -13), x + 8, y, 3.5, '#42242c');
     else {
-      oval(x, y, 8, 10 * blink, '#3b2230');
+      if(curious){x+=4*sin(time*1.3);y-=3}
+      if(startled)oval(x,y,12,14,'#fffaf5')
+      oval(x, y, startled?6:8, 10 * blink, '#3b2230');
       oval(x + 2, y + 4, 4, 3 * blink, '#86453e');
       oval(x - 2, y - 3, 3, 3 * blink, 'white');
       oval(x + 3, y + 1, 1.4, 1.4, 'white');
     }
-    if (h < 0.57)
+    if (h < 0.57 && !content && joy<.35 && !cold)
       line(
         x - 7,
         y - 13 - s * 3,
@@ -720,6 +790,8 @@ function draw(ms) {
       );
   }
   if (startled) oval(220, 372, 6, 8, '#522c36');
+  else if (curious) oval(220,370,3,4,'#5c3032');
+  else if (content || eventData?.mood==='Cozy') line(211,368,220,381,229,368,3,'#522c36');
   else if (joy > 0.35 || (!sleep && h > 0.88)) {
     oval(220, 370, 8, 7, '#582138');
     oval(220, 373, 5, 3, '#ff99a7');

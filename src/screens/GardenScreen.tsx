@@ -13,6 +13,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 import * as Location from 'expo-location';
 import { conditions } from '../garden/weather';
 import { monthly, berries } from '../garden/catalog';
+import { gardenEvent } from '../garden/events';
 import { growth } from '../garden/growth';
 import { Canvas } from '../garden/Canvas';
 import { sceneHTML } from '../garden/scene';
@@ -102,6 +103,22 @@ function VisibleGarden() {
     dailyGoalMl,
   } = useHydrationStore();
   const sky = useGardenWeather(gardenWeather);
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    function schedule() {
+      timer = setTimeout(
+        () => {
+          setNow(new Date());
+          schedule();
+        },
+        60000 - (Date.now() % 60000) + 30,
+      );
+    }
+    schedule();
+    return () => clearTimeout(timer);
+  }, []);
+  const eventData = gardenEvent(now, gardenSeed);
   const date = useMemo(() => new Date(dayKey + 'T12:00:00'), [dayKey]);
   const data = useMemo(
     () => growth(date, gardenSeed, logs, goals, baseGoal, dailyGoalMl),
@@ -109,6 +126,7 @@ function VisibleGarden() {
   );
   const { month, tree, berryId, target, progress, health } = data;
   const html = sceneHTML({
+    eventData,
     month,
     tree,
     berryId,
@@ -163,6 +181,27 @@ function VisibleGarden() {
             : 'Local time'}
         </Text>
       </View>
+      {eventData && (
+        <View
+          style={{
+            backgroundColor: t.accentSoft,
+            borderRadius: 18,
+            padding: 14,
+            gap: 5,
+          }}
+        >
+          <Text style={[styles.kicker, muted]}>
+            {eventData.tier.toUpperCase()} GARDEN EVENT ·{' '}
+            {eventData.stage.toUpperCase()}
+          </Text>
+          <View style={styles.row}>
+            <Text style={[styles.name, ink, { flexShrink: 1 }]}>
+              {eventData.name}
+            </Text>
+            <Text style={ink}>{eventData.mood} Pip</Text>
+          </View>
+        </View>
+      )}
       <View style={styles.row}>
         {[
           {
