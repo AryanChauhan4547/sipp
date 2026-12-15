@@ -98,10 +98,31 @@ jobs:
           adb shell am start -W -n com.sipp.hydration/.MainActivity
           sleep 20
           adb shell pidof com.sipp.hydration
-          adb shell uiautomator dump /sdcard/sipp.xml
-          adb shell cat /sdcard/sipp.xml > "$RUNNER_TEMP/ui.xml"
-          head -c 800 "$RUNNER_TEMP/ui.xml"
-          grep -q 'TODAY' "$RUNNER_TEMP/ui.xml"
+          verify_home() {
+            for attempt in {1..8}; do
+              adb shell pidof com.sipp.hydration || return 1
+              if timeout 15 adb shell uiautomator dump /sdcard/sipp.xml; then
+                adb shell cat /sdcard/sipp.xml > "$RUNNER_TEMP/ui.xml"
+                if grep -q 'android.permissioncontroller' "$RUNNER_TEMP/ui.xml"; then
+                  adb shell input keyevent BACK
+                elif grep -q 'package="com.sipp.hydration"' "$RUNNER_TEMP/ui.xml" &&
+                     grep -q 'TODAY' "$RUNNER_TEMP/ui.xml"; then
+                  echo "Verified Sipp Today screen"
+                  return 0
+                fi
+              fi
+              sleep 3
+            done
+            head -c 3000 "$RUNNER_TEMP/ui.xml"
+            return 1
+          }
+          verify_home
+          # Repeat with notification permission granted on the disposable emulator.
+          adb shell am force-stop com.sipp.hydration
+          adb shell pm grant com.sipp.hydration android.permission.POST_NOTIFICATIONS
+          adb shell am start -W -n com.sipp.hydration/.MainActivity
+          sleep 10
+          verify_home
           adb emu kill
 
       - name: Save APK as a workflow artifact
