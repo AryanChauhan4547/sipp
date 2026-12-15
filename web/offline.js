@@ -1,0 +1,48 @@
+/* global CACHE, FILES, self, caches */
+// Install a whole build before replacing any older one. Only cache public files.
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches
+      .open(CACHE)
+      .then((cache) =>
+        cache.addAll(
+          FILES.map(
+            (file) =>
+              new Request(new URL(file, self.registration.scope), {
+                cache: 'reload',
+              }),
+          ),
+        ),
+      ),
+  );
+});
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    (async () => {
+      for (const name of await caches.keys()) {
+        if (name.startsWith('sipp-web-') && name !== CACHE)
+          await caches.delete(name);
+      }
+      await self.clients.claim();
+    })(),
+  );
+});
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  const scope = self.registration.scope;
+  if (req.method !== 'GET' || !req.url.startsWith(scope)) return;
+  const path = req.url.slice(scope.length).split('?')[0];
+  const route =
+    req.mode === 'navigate' &&
+    /^(garden|analytics|settings|widget-log)?\/?$/.test(path);
+  if (!route && !FILES.includes(path)) return;
+  event.respondWith(
+    (async () => {
+      const cache = await caches.open(CACHE);
+      return (
+        (await cache.match(new URL(route ? 'index.html' : path, scope))) ||
+        fetch(req)
+      );
+    })(),
+  );
+});

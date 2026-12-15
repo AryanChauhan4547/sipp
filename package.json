@@ -62,7 +62,8 @@
     "web": "expo start --web",
     "test": "jest --runInBand",
     "lint": "expo lint",
-    "postinstall": "node -e \"const fs=require('fs');fs.mkdirSync('public',{recursive:true});fs.copyFileSync('node_modules/canvaskit-wasm/bin/full/canvaskit.wasm','public/canvaskit.wasm')\""
+    "postinstall": "node -e \"const fs=require('fs');fs.mkdirSync('public',{recursive:true});fs.copyFileSync('node_modules/canvaskit-wasm/bin/full/canvaskit.wasm','public/canvaskit.wasm')\"",
+    "build:pwa": "EXPO_PUBLIC_WEB_BASE=/sipp expo export --platform web --output-dir dist && node scripts/pwa.mjs"
   },
   "private": true,
   "jest": {

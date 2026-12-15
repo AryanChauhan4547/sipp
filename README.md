@@ -2,7 +2,7 @@
 
 # Sipp
 
-### A native-oriented hydration tracker built with Expo and TypeScript
+### [Open Sipp on the web](https://aryanchauhan4547.github.io/sipp/) · iPhone, Android and desktop
 
 [Features](#features) · [Architecture](#architecture) · [Run locally](#run-locally) · [Verification](#verification) · [Roadmap and limits](#roadmap-and-known-limits)
 
@@ -12,12 +12,18 @@ Sipp helps a person record drinks, follow a daily hydration goal, and review rec
 
 The UI and local preference flows are implemented. **Operating-system reminder delivery is not yet connected**, and the current revision still needs simulator/device runtime verification. See the verification section before treating this as a store-ready app.
 
+## Install the web app
+
+Open Sipp in Safari and use Share → Add to Home Screen, or use Install app in Chrome. Launch once online to cache the app. Use JSON export and restore to transfer your data between browsers or devices. Smart web reminders require the app to be open. Calendar downloads create independent fixed alerts. Native widgets and Live Activities require a native build.
+
+Run `npm run build:pwa` to generate the GitHub Pages deployment under `dist` for the `/sipp/` base path. The Pages workflow publishes this directory with the privacy and support pages.
+
 ## Features
 
 ### Hydration tracking
 
 - Set a daily intake goal and record timestamped drinks.
-- Choose from water, milk, electrolyte drinks, tea, or coffee with configured hydration multipliers.
+- Track actual millilitres for water, milk, electrolyte drinks, tea, coffee and soft drinks. Nutrient estimates scale with the amount logged. See [serving references](docs/support.html).
 - Add a quick amount or enter a custom volume.
 - Review and remove today's log entries.
 - Calculate goal progress and streaks from locally stored history.

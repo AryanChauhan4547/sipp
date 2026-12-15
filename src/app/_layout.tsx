@@ -1,3 +1,4 @@
+import { WebReminder } from '../components/WebReminder';
 import { tick } from '../motion/feedback';
 import Animated, {
   FadeIn,
@@ -175,6 +176,7 @@ export default function RootLayout() {
           <Tabs.Screen name="widget-log" options={{ href: null }} />
         </Tabs>
       </Animated.View>
+      <WebReminder />
     </GestureHandlerRootView>
   );
 }

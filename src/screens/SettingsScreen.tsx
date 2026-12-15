@@ -1,3 +1,4 @@
+import { saveCalendar } from '../utils/reminderCalendar';
 import * as Location from 'expo-location';
 import {
   exportBackup,
@@ -490,9 +491,16 @@ export function SettingsScreen() {
         ),
       );
   }
-  const report = supportReport(version, Platform.OS, device.notify, device.alertHint);
+  const report = supportReport(
+    version,
+    Platform.OS,
+    device.notify,
+    device.alertHint,
+  );
   async function emailSupport(body = '') {
-    const url = body ? CONTACT_URL + '&body=' + encodeURIComponent(body) : CONTACT_URL;
+    const url = body
+      ? CONTACT_URL + '&body=' + encodeURIComponent(body)
+      : CONTACT_URL;
     setNotice('');
     try {
       // Keep the original tap gesture and allow composing a draft offline.
@@ -560,41 +568,47 @@ export function SettingsScreen() {
           value={network}
           status={network === 'Unavailable' ? null : network !== 'Offline'}
         />
-        <Item
-          title="Notifications"
-          icon="bell"
-          hint={
-            device.alertHint ? device.alertHint + ' · tap to change' : undefined
-          }
-          status={device.alertHint ? false : device.notify}
-          value={
-            device.alertHint
-              ? 'Review'
-              : permissionLabel(device.notify, 'Allowed', 'Turn On')
-          }
-          allow={ios || android}
-          onPress={() => perform(notify)}
-        />
-        <Item
-          title={ios ? 'Time-Sensitive Alerts' : 'Background & Exact Alarms'}
-          icon="battery"
-          status={device.background}
-          value={permissionLabel(
-            device.background,
-            ios ? 'Allowed' : 'Unrestricted',
-            'Fix Now',
-          )}
-          allow={ios || android}
-          onPress={() =>
-            perform(() =>
-              ios
-                ? Linking.openSettings()
-                : device.exact === false
-                  ? openExactAlarmSettings()
-                  : notifee.openBatteryOptimizationSettings(),
-            )
-          }
-        />
+        {Platform.OS !== 'web' && (
+          <Item
+            title="Notifications"
+            icon="bell"
+            hint={
+              device.alertHint
+                ? device.alertHint + ' · tap to change'
+                : undefined
+            }
+            status={device.alertHint ? false : device.notify}
+            value={
+              device.alertHint
+                ? 'Review'
+                : permissionLabel(device.notify, 'Allowed', 'Turn On')
+            }
+            allow={ios || android}
+            onPress={() => perform(notify)}
+          />
+        )}
+        {Platform.OS !== 'web' && (
+          <Item
+            title={ios ? 'Time-Sensitive Alerts' : 'Background & Exact Alarms'}
+            icon="battery"
+            status={device.background}
+            value={permissionLabel(
+              device.background,
+              ios ? 'Allowed' : 'Unrestricted',
+              'Fix Now',
+            )}
+            allow={ios || android}
+            onPress={() =>
+              perform(() =>
+                ios
+                  ? Linking.openSettings()
+                  : device.exact === false
+                    ? openExactAlarmSettings()
+                    : notifee.openBatteryOptimizationSettings(),
+              )
+            }
+          />
+        )}
         <Item
           title="Garden weather"
           hint="Share rounded location with Open-Meteo while Garden is open"
@@ -609,25 +623,29 @@ export function SettingsScreen() {
             });
           }}
         />
-        <Item
-          title="Motion & Gyroscope"
-          hint="Liquid wave tilt"
-          icon="motion"
-          toggle={(v) => state.configure({ gyroEnabled: v })}
-          allow={device.gyro}
-          checked={device.gyro && state.gyroEnabled}
-        />
-        <Item
-          title="Live Activity & Widgets"
-          icon="layers"
-          allow={ios || device.live}
-          toggle={(v) =>
-            device.live
-              ? state.configure({ liveEnabled: v })
-              : perform(() => Linking.openSettings())
-          }
-          checked={state.liveEnabled && device.live}
-        />
+        {Platform.OS !== 'web' && (
+          <Item
+            title="Motion & Gyroscope"
+            hint="Liquid wave tilt"
+            icon="motion"
+            toggle={(v) => state.configure({ gyroEnabled: v })}
+            allow={device.gyro}
+            checked={device.gyro && state.gyroEnabled}
+          />
+        )}
+        {Platform.OS !== 'web' && (
+          <Item
+            title="Live Activity & Widgets"
+            icon="layers"
+            allow={ios || device.live}
+            toggle={(v) =>
+              device.live
+                ? state.configure({ liveEnabled: v })
+                : perform(() => Linking.openSettings())
+            }
+            checked={state.liveEnabled && device.live}
+          />
+        )}
         <Item
           title="Haptics & Sound"
           icon="sound"
@@ -655,6 +673,7 @@ export function SettingsScreen() {
         <Item
           last
           title="Smart Reset Reminders"
+          hint={Platform.OS === 'web' ? 'While Sipp is open' : undefined}
           value={
             !r.enabled
               ? 'Off'
@@ -678,6 +697,20 @@ export function SettingsScreen() {
           }
         />
       </Group>
+      {Platform.OS === 'web' && (
+        <Group name="WEB APP">
+          <Item
+            title="Install Sipp"
+            hint="Home Screen & offline use"
+            onPress={() => show('Install Sipp')}
+          />
+          <Item
+            title="Calendar reminders"
+            hint="Fixed alerts when Sipp is closed"
+            onPress={() => show('Calendar reminders')}
+          />
+        </Group>
+      )}
       <BackupSection />
       <Group name="DATA & PRIVACY">
         <Item
@@ -735,21 +768,63 @@ export function SettingsScreen() {
       {!!error && <Text style={{ color: theme.danger }}>{error}</Text>}
       {!!modal && (
         <Sheet title={modal} close={close}>
+          {modal === 'Install Sipp' && (
+            <Text style={{ color: theme.ink, lineHeight: 22 }}>
+              On iPhone, open this page in Safari, tap Share, then Add to Home
+              Screen. Choose Open as Web App if offered. On Android, use Install
+              app in Chrome. Open it online once to cache the app. Export a
+              backup before switching browsers or clearing site data. Restore it
+              inside the installed app.
+            </Text>
+          )}
+          {modal === 'Calendar reminders' && (
+            <View style={{ gap: 14 }}>
+              <Text style={{ color: theme.ink, lineHeight: 22 }}>
+                {r.enabled
+                  ? 'Daily from ' +
+                    (r.quietHoursEnabled ? r.quietHoursEnd : '00:00') +
+                    ' every ' +
+                    r.intervalMinutes +
+                    ' min outside quiet hours. Import the file into a separate calendar with alerts enabled. These fixed reminders cannot pause after logging or reaching your goal. Remove them in Calendar before importing a changed schedule.'
+                  : 'Turn on Smart Reset Reminders to create a schedule.'}
+              </Text>
+              {r.enabled && (
+                <Chip
+                  label="Download calendar (.ics)"
+                  action={() => saveCalendar(r)}
+                />
+              )}
+            </View>
+          )}
           {modal === 'Review diagnostics' && (
             <View style={{ gap: 14 }}>
               <Text style={{ color: theme.ink }}>
                 Optional reminder report for {SUPPORT_EMAIL}. Your email address
-                is visible to support if you send the draft. No hydration logs are included.
+                is visible to support if you send the draft. No hydration logs
+                are included.
               </Text>
-              <Text selectable style={{ color: theme.ink, lineHeight: 24, fontWeight: '600' }}>
+              <Text
+                selectable
+                style={{ color: theme.ink, lineHeight: 24, fontWeight: '600' }}
+              >
                 {report}
               </Text>
-              <Chip label="Open email draft" action={() => void emailSupport(report)} />
-              <Chip label="Copy report" action={() => {
-                void Clipboard.setStringAsync(report)
-                  .then(ok => setNotice(ok ? 'Report copied' : 'Select the report to copy it.'))
-                  .catch(() => setNotice('Select the report to copy it.'));
-              }} />
+              <Chip
+                label="Open email draft"
+                action={() => void emailSupport(report)}
+              />
+              <Chip
+                label="Copy report"
+                action={() => {
+                  void Clipboard.setStringAsync(report)
+                    .then((ok) =>
+                      setNotice(
+                        ok ? 'Report copied' : 'Select the report to copy it.',
+                      ),
+                    )
+                    .catch(() => setNotice('Select the report to copy it.'));
+                }}
+              />
               {!!notice && <Text style={{ color: theme.ink }}>{notice}</Text>}
             </View>
           )}
@@ -885,11 +960,12 @@ export function SettingsScreen() {
           {modal === 'Privacy Policy' && (
             <Text>
               Sipp stores your drinks, settings and goals on this device. Shared
-              widgets and Live Activities can show your progress. Optional Garden weather sends
-              rounded coordinates to Open-Meteo. Support receives your email
-              address and any reviewed diagnostics only if you send an email.
-              We do not track you or sell data. Export or reset your records
-              in Settings. Backups and exported files are separate.
+              widgets and Live Activities can show your progress. Optional
+              Garden weather sends rounded coordinates to Open-Meteo. Support
+              receives your email address and any reviewed diagnostics only if
+              you send an email. We do not track you or sell data. Export or
+              reset your records in Settings. Backups and exported files are
+              separate.
             </Text>
           )}
           {[

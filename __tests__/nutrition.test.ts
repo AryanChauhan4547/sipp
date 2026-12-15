@@ -86,3 +86,24 @@ test('vessel presets and legacy icons stay usable', () => {
     ['\u25EB', '\u25AF', '\u25C7', '\u25A5'].map(resolveVesselIcon),
   ).toEqual(['glass', 'bottle', 'shaker', 'desk']);
 });
+
+test.each([
+  'Water',
+  'Milk',
+  'Electrolytes',
+  'Tea',
+  'Coffee',
+  'soft_drink',
+] as const)(
+  '%s counts measured volume and scales every estimate with the serving',
+  (type) => {
+    const sample = nutrition(type, 250);
+    for (const ml of [90, 150, 170, 250, 300, 330, 500]) {
+      expect(calculateHydration(ml, type)).toBe(ml);
+      const scaled = nutrition(type, ml);
+      for (const key of Object.keys(sample) as Array<keyof typeof sample>) {
+        expect(scaled[key]).toBeCloseTo((sample[key] * ml) / 250, 7);
+      }
+    }
+  },
+);
