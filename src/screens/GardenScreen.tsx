@@ -121,6 +121,7 @@ function VisibleGarden() {
   const effect = sky?.weather ?? gardenSky(now, gardenSeed);
   const html = sceneHTML({
     dormant: data.dormant,
+    reviving: data.reviving,
     eventData,
     month,
     tree,

@@ -1,17 +1,7 @@
 import { getLocalDateKey, type HydrationLog } from '../store/hydrationMath';
 import { berries, monthly } from './catalog';
 
-// A per-install shuffle keeps each complete deck distinct, even after a restart.
-function pick(length: number, seed: number, slot: number) {
-  const deck = Array.from({ length }, (_, i) => i);
-  let x = seed | 0;
-  for (let i = length - 1; i > 0; i--) {
-    x = (Math.imul(x, 1664525) + 1013904223) >>> 0;
-    const j = Math.floor((x / 4294967296) * (i + 1));
-    [deck[i], deck[j]] = [deck[j], deck[i]];
-  }
-  return deck[((slot % length) + length) % length];
-}
+import { pick } from '../motion/deck';
 export function gardenCalendar(date: Date, seed: number) {
   const y = date.getFullYear(),
     m = date.getMonth(),
@@ -98,6 +88,7 @@ export function growth(
     progress,
     health: dormant ? 0.08 : health,
     dormant,
+    reviving: totals.size > 1 && totals.has(key) && !totals.has(stamp(1)),
     week,
     ml: totals.get(key) ?? 0,
     archive,

@@ -1,3 +1,5 @@
+import { useMemo } from 'react';
+import { dailyFace } from '../motion/faces';
 import {
   Group,
   Path,
@@ -61,7 +63,6 @@ export function DropletMascot({
   const pose = useDerivedValue(() => gesturePose(gesture, time.value * 0.002));
   const face = useDerivedValue(() => milestone(progress.value));
   const thirsty = useDerivedValue(() => Number(face.value === 0)),
-    happy = useDerivedValue(() => Number(face.value === 1)),
     sunny = useDerivedValue(() => Number(face.value === 2)),
     playful = useDerivedValue(() => Number(face.value === 3)),
     goal = useDerivedValue(() => Number(face.value === 4));
@@ -104,10 +105,28 @@ export function DropletMascot({
     { translateY: -55 },
     { rotate: time.value * 0.0007 },
   ]);
-  const cheeks = useDerivedValue(
-    () => sunny.value + goal.value,
+  const identity = useMemo(() => dailyFace(day, seed), [day, seed]);
+  const open = useDerivedValue(() => 1 - playful.value);
+  const gaze = useDerivedValue(() => [
+    { translateX: 1.4 * Math.sin(time.value * 0.0018 + gesture) },
+    { translateY: -42 + thirsty.value * 1.8 - goal.value * 1.5 },
+    { scale: 1 + goal.value * 0.1 + squish.value * 0.09 },
+  ]);
+  const pout = useDerivedValue(() => [
+    { translateY: -29 + thirsty.value * 3 },
+    { scaleX: 1 + playful.value * 0.16 + goal.value * 0.22 },
+    {
+      scaleY: thirsty.value
+        ? -(0.78 + 0.08 * Math.sin(time.value * 0.009))
+        : 1 + 0.3 * sunny.value + 0.4 * goal.value,
+    },
+  ]);
+  const tear = useDerivedValue(() => [
+    { translateY: 2 * Math.sin(time.value * 0.004) },
+  ]);
+  const blush = useDerivedValue(
+    () => 0.65 + 0.2 * Math.sin(time.value * 0.004) + 0.15 * goal.value,
   );
-  const grin = useDerivedValue(() => goal.value + playful.value);
   const splash = useDerivedValue(
     () => sunny.value * 0.78 + playful.value + goal.value,
   );
@@ -151,6 +170,7 @@ export function DropletMascot({
       {[-24, 24].map((cx) => (
         <Oval
           key={cx}
+          opacity={blush}
           x={cx - 6}
           y={-34}
           width={12}
@@ -159,82 +179,63 @@ export function DropletMascot({
         />
       ))}
       <Group transform={eyes}>
-        <Group opacity={thirsty}>
-          {[-15, 15].map((cx) => (
-            <Group key={cx}>
-              <Circle cx={cx} cy={-42} r={7.5} color={ink} />
-              <Circle cx={cx - 2} cy={-45} r={3} color="white" />
-              <Circle cx={cx + 3} cy={-39} r={1.5} color="white" />
-            </Group>
-          ))}
-          <Path
-            path="M-22 -53 Q-16 -53 -13 -57 M22 -53 Q16 -53 13 -57"
-            color={ink}
-            style="stroke"
-            strokeWidth={2.5}
-            strokeCap="round"
-          />
-        </Group>
-        <Group opacity={happy}>
-          {[-15, 15].map((cx) => (
-            <Group key={cx}>
-              <Oval x={cx - 7} y={-50} width={14} height={16} color={ink} />
-              <Circle cx={cx - 2} cy={-45} r={3.3} color="white" />
-              <Circle cx={cx + 3} cy={-39} r={1.7} color="#9ADFFC" />
+        <Group transform={gaze}>
+          {[-1, 1].map((side) => (
+            <Group
+              key={side}
+              transform={[{ translateX: side * 16 }]}
+              opacity={side === 1 ? open : 1}
+            >
+              <Path
+                path={identity.eye}
+                transform={[{ scaleX: -side }]}
+                color={ink}
+              />
+              <Circle cx={-2} cy={-2} r={2.5} color="white" />
+              <Circle cx={2} cy={3} r={1.6} color="#A4EAFF" opacity={sparkle} />
             </Group>
           ))}
         </Group>
-        <Group opacity={playful}>
-          <Circle cx={-16} cy={-42} r={6} color={ink} />
-          <Circle cx={-18} cy={-44} r={2} color="white" />
-          <Path
-            path="M22 -47 L12 -42 L22 -40"
-            style="stroke"
-            color={ink}
-            strokeWidth={3}
-            strokeCap="round"
-            strokeJoin="round"
-          />
-        </Group>
-        <Group opacity={cheeks}>
-          <Path
-            path="M-22 -40 Q-17 -52 -11 -40 M11 -40 Q17 -52 22 -40"
-            style="stroke"
-            strokeWidth={3.3}
-            color={ink}
-            strokeCap="round"
-          />
-        </Group>
+        <Path
+          opacity={playful}
+          path="M23 -47 L11 -42 L23 -39"
+          style="stroke"
+          color={ink}
+          strokeWidth={3}
+          strokeCap="round"
+          strokeJoin="round"
+        />
       </Group>
       <Group opacity={thirsty}>
         <Path
-          path="M-6 -26 Q0 -33 6 -26"
+          path="M-22 -53 Q-16 -53 -12 -57 M22 -53 Q16 -53 12 -57"
           color={ink}
           style="stroke"
+          strokeWidth={2.4}
           strokeCap="round"
-          strokeWidth={3}
         />
-        <Path path="M29 -31 Q20 -16 29 -16 Q38 -16 29 -31" color="#6097B9" />
-        <Circle cx={29} cy={-21} r={3} color="#DBF5FF" />
+        <Group transform={tear}>
+          <Path path="M29 -31 Q20 -16 29 -16 Q38 -16 29 -31" color="#6097B9" />
+          <Circle cx={29} cy={-21} r={3} color="#DBF5FF" />
+        </Group>
       </Group>
-      <Path
-        opacity={happy}
-        path="M-9 -32 Q0 -21 9 -32"
-        color={ink}
-        style="stroke"
-        strokeWidth={3}
-        strokeCap="round"
-      />
-      <Group opacity={sunny}>
-        <Path path="M-9 -32 Q0 -11 9 -32Z" color={ink} />
-        <Oval x={-4} y={-26} width={8} height={3.5} color="#FFB4B6" />
-      </Group>
-      <Group opacity={grin}>
+      <Group transform={pout}>
+        <Group opacity={sunny}>
+          <Path path="M-6 0 Q0 14 6 0Z" color={ink} />
+          <Oval x={-3} y={3} width={6} height={3.5} color="#FFB4B6" />
+        </Group>
+        <Group opacity={goal}>
+          <Path path="M-8 -1 Q0 16 8 -1Z" color={ink} />
+          <Oval x={-4} y={4} width={8} height={3.5} color="#FFB4B6" />
+        </Group>
         <Path
-          path="M-11 -34 Q0 -32 11 -34 Q8 -16 0 -21 Q-9 -20 -11 -34"
+          path={identity.smile}
           color={ink}
+          style="stroke"
+          strokeWidth={2.6}
+          strokeCap="round"
+          strokeJoin="round"
         />
-        <Oval x={-6} y={-27} width={12} height={5} color="#F0A2A6" />
       </Group>
       <Group transform={accent}>
         <Path path={motifs[motif]} color={colors[motif]} />
