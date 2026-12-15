@@ -16,6 +16,7 @@ import { useSippTheme } from '../theme/colors';
 import {
   subscribeToForegroundNotificationActions,
   reconcileWidgets,
+  initializeReminderAccess,
   subscribeToHydrationNotificationUpdates,
 } from '../services/notifications';
 import { subscribeToLiveActivityUpdates } from '../services/liveActivitySync';
@@ -58,7 +59,8 @@ export default function RootLayout() {
     const refreshOnForeground = (state: AppStateStatus) => {
       if (state === 'active') {
         useHydrationStore.getState().refreshDay();
-        void reconcileWidgets().catch(() => {});
+        void initializeReminderAccess().catch(() => undefined);
+        void reconcileWidgets(true).catch(() => {});
         scheduleDayRefresh();
       } else if (dayRefreshTimer) {
         clearTimeout(dayRefreshTimer);
@@ -76,7 +78,12 @@ export default function RootLayout() {
     const unsubscribeStore = subscribeToHydrationNotificationUpdates();
     const unsubscribeEvents = subscribeToForegroundNotificationActions();
     const unsubscribeLiveActivity = subscribeToLiveActivityUpdates();
+    const prompt = setTimeout(
+      () => void initializeReminderAccess().catch(() => undefined),
+      900,
+    );
     return () => {
+      clearTimeout(prompt);
       unsubscribeStore();
       unsubscribeEvents();
       unsubscribeLiveActivity();

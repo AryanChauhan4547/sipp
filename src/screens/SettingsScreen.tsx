@@ -446,15 +446,21 @@ export function SettingsScreen() {
       .then(refresh)
       .catch(() => E('Open Sipp in system settings to change access.'));
   }
-  async function preview() {
+  async function preview(delayed = false) {
     setNotice('');
     try {
       if (!device.notify && !(await requestReminderPermission())) {
         setNotice('Allow notifications in system settings to test reminders.');
         return;
       }
+      if (!device.notify && state.reminders.enabled)
+        state.setReminderSettings({ enabled: true });
       await refresh();
-      await testReminder();
+      await testReminder(delayed);
+      if (delayed)
+        setNotice(
+          'Lock your phone now. The test is scheduled for 30 seconds from now. Battery saver or silent mode can delay or mute it.',
+        );
     } catch {
       setNotice(
         'Unable to play a test reminder. Check your notification settings.',
@@ -646,8 +652,14 @@ export function SettingsScreen() {
         <Item
           last
           title="Smart Reset Reminders"
-          value={'Every ' + duration(r.intervalMinutes)}
-          checked={r.enabled && state.smartResetOnLog}
+          value={
+            !r.enabled
+              ? 'Off'
+              : device.notify === false
+                ? 'Allow alerts'
+                : 'Every ' + duration(r.intervalMinutes)
+          }
+          checked={r.enabled && device.notify !== false}
           onPress={() => show('Smart Reset Reminders')}
           toggle={(v) =>
             perform(async () => {
@@ -796,8 +808,13 @@ export function SettingsScreen() {
               <Item
                 title="Test reminder"
                 icon="bell"
-                last
                 onPress={() => void preview()}
+              />
+              <Item
+                title="Test on lock screen · 30 sec"
+                icon="bell"
+                last
+                onPress={() => void preview(true)}
               />
               <Text
                 accessibilityLiveRegion="polite"

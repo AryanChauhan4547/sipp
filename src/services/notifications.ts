@@ -7,6 +7,7 @@ import {
 } from '../native/sippWidgetBridge';
 import { liveActivityBridge } from '../native/liveActivity';
 import notifee, {
+  type Notification,
   AlarmType,
   AndroidCategory,
   AndroidImportance,
@@ -15,7 +16,8 @@ import notifee, {
   EventType,
   TriggerType,
 } from '@notifee/react-native';
-import { Platform } from 'react-native';
+import { createMMKV } from 'react-native-mmkv';
+import { Platform, AppState } from 'react-native';
 import {
   getFirstReminderTomorrow,
   isWithinQuietHours,
@@ -37,6 +39,7 @@ const REMINDER_ACTION_ADD = 'sipp-add-250';
 const REMINDER_ACTION_SNOOZE = 'sipp-snooze-15';
 
 export async function resetNativeData() {
+  consent.remove('asked');
   liveActivityBridge.clearSharedData();
   clearWidgets();
   const results = await Promise.allSettled([
@@ -47,6 +50,7 @@ export async function resetNativeData() {
     throw Error('Native cleanup failed');
 }
 let lastPermission: boolean | undefined;
+let lastAlarmSetting: AndroidNotificationSetting | undefined;
 let refreshQueue: Promise<void> = Promise.resolve();
 
 export async function ensureNotificationChannels(): Promise<void> {
@@ -80,6 +84,41 @@ export async function requestReminderPermission(): Promise<boolean> {
   );
 }
 
+// Keep the OS consent history separate from exported hydration preferences.
+const consent = createMMKV({ id: 'sipp-reminder-consent' });
+let asking = false;
+export async function initializeReminderAccess() {
+  if (Platform.OS === 'web' || asking || AppState.currentState !== 'active')
+    return;
+  const state = useHydrationStore.getState();
+  if (
+    !state.onboardingCompleted ||
+    !state.reminders.enabled ||
+    consent.getString('asked')
+  )
+    return;
+  asking = true;
+  try {
+    await ensureNotificationChannels();
+    const status = (await notifee.getNotificationSettings())
+      .authorizationStatus;
+    if (
+      status === AuthorizationStatus.AUTHORIZED ||
+      status === AuthorizationStatus.PROVISIONAL
+    ) {
+      consent.set('asked', 'yes');
+      return;
+    }
+    const granted = await requestReminderPermission();
+    consent.set('asked', 'yes');
+    const current = useHydrationStore.getState();
+    if (granted && current.reminders.enabled)
+      current.setReminderSettings({ enabled: true });
+  } finally {
+    asking = false;
+  }
+}
+
 export async function getExactAlarmPermissionState(): Promise<boolean | null> {
   if (Platform.OS !== 'android') return null;
   const settings = await notifee.getNotificationSettings();
@@ -101,8 +140,6 @@ export function refreshHydrationNotifications(keepTime = false): Promise<void> {
       await ensureNotificationChannels();
       const state = useHydrationStore.getState();
       const intakeMl = state.getTodayIntake();
-      await cancelScheduledReminders();
-
       const notificationSettings = await notifee.getNotificationSettings();
       const notificationsAllowed =
         notificationSettings.authorizationStatus ===
@@ -110,16 +147,21 @@ export function refreshHydrationNotifications(keepTime = false): Promise<void> {
         notificationSettings.authorizationStatus ===
           AuthorizationStatus.PROVISIONAL;
       lastPermission = notificationsAllowed;
+      lastAlarmSetting = notificationSettings.android.alarm;
       if (!notificationsAllowed || !state.onboardingCompleted) {
+        await cancelScheduledReminders();
         syncWidget(0, [], snooze);
         await notifee.cancelNotification(PROGRESS_NOTIFICATION_ID);
         await cancelDisplayedReminders();
         return;
       }
 
-      await updateProgressNotification(intakeMl, state.dailyGoalMl);
+      await updateProgressNotification(intakeMl, state.dailyGoalMl).catch(
+        () => undefined,
+      );
 
       if (!state.reminders.enabled) {
+        await cancelScheduledReminders();
         syncWidget(0, [], snooze);
         await cancelDisplayedReminders();
         return;
@@ -142,12 +184,12 @@ export function refreshHydrationNotifications(keepTime = false): Promise<void> {
   return refreshQueue;
 }
 
-async function cancelScheduledReminders(includeSnooze = true): Promise<void> {
+async function cancelScheduledReminders(
+  keep = new Set<string>(),
+): Promise<void> {
   const ids = await notifee.getTriggerNotificationIds();
   const reminderIds = ids.filter(
-    (id) =>
-      id.startsWith(REMINDER_ID_PREFIX) &&
-      (includeSnooze || id !== SNOOZE_NOTIFICATION_ID),
+    (id) => id.startsWith(REMINDER_ID_PREFIX) && !keep.has(id),
   );
   if (reminderIds.length > 0)
     await notifee.cancelTriggerNotifications(reminderIds);
@@ -195,6 +237,27 @@ async function updateProgressNotification(
   });
 }
 
+async function scheduleAlert(
+  notification: Notification,
+  timestamp: number,
+  exact: boolean,
+) {
+  const standard = { type: TriggerType.TIMESTAMP, timestamp } as const;
+  if (exact) {
+    try {
+      await notifee.createTriggerNotification(notification, {
+        ...standard,
+        alarmManager: { type: AlarmType.SET_EXACT_AND_ALLOW_WHILE_IDLE },
+      });
+      return true;
+    } catch {
+      // Android can revoke alarm access between the check and the native call.
+    }
+  }
+  await notifee.createTriggerNotification(notification, standard);
+  return false;
+}
+
 async function scheduleNextReminder(
   timestamp: number,
   id?: string,
@@ -208,27 +271,33 @@ async function scheduleNextReminder(
   ) {
     timestamp = getFirstReminderTomorrow(state.reminders).getTime();
   }
-  for (let i = 0; i < 1440; i++, timestamp += 60000) {
-    if (isWithinQuietHours(state.reminders, new Date(timestamp))) continue;
-    const notification = reminderNotification(
-      id ?? REMINDER_ID_PREFIX + timestamp,
-    );
-    const standard = { type: TriggerType.TIMESTAMP, timestamp } as const;
-    if (await getExactAlarmPermissionState().catch(() => false)) {
-      try {
-        await notifee.createTriggerNotification(notification, {
-          ...standard,
-          alarmManager: { type: AlarmType.SET_EXACT_AND_ALLOW_WHILE_IDLE },
-        });
-        syncWidget(timestamp, [], handledSnooze);
-        return;
-      } catch {
-        /* Access may have been revoked between checking and scheduling. */
-      }
+  // Queue a horizon of native alarms. JS delivery callbacks may never run
+  // when Android evicts the app, so a single chained trigger is insufficient.
+  const times: number[] = [];
+  for (let slot = 0; slot < 24; slot++) {
+    let skipped = 0;
+    while (isWithinQuietHours(state.reminders, new Date(timestamp))) {
+      if (++skipped > 1500) throw Error('No reminder window');
+      timestamp += 60000;
     }
-    await notifee.createTriggerNotification(notification, standard);
-    syncWidget(timestamp, [], handledSnooze);
-    return;
+    times.push(timestamp);
+    timestamp += state.reminders.intervalMinutes * 60000;
+  }
+  let exact = await getExactAlarmPermissionState().catch(() => false);
+
+  for (const [index, at] of times.entries()) {
+    const key = index === 0 && id ? id : REMINDER_ID_PREFIX + at;
+    const notification = reminderNotification(key);
+    exact = await scheduleAlert(notification, at, !!exact);
+    if (index === 0) {
+      // Only retire the old schedule after its replacement has been accepted.
+      await cancelScheduledReminders(
+        new Set(
+          times.map((t, i) => (i === 0 && id ? id : REMINDER_ID_PREFIX + t)),
+        ),
+      );
+      syncWidget(at, [], handledSnooze);
+    }
   }
 }
 async function scheduleFirstReminderTomorrow() {
@@ -237,8 +306,12 @@ async function scheduleFirstReminderTomorrow() {
   );
 }
 async function scheduleSnooze() {
-  await cancelScheduledReminders();
-  await scheduleNextReminder(Date.now() + 15 * 60000, SNOOZE_NOTIFICATION_ID);
+  refreshQueue = refreshQueue
+    .catch(() => undefined)
+    .then(() =>
+      scheduleNextReminder(Date.now() + 15 * 60000, SNOOZE_NOTIFICATION_ID),
+    );
+  await refreshQueue;
 }
 
 function reminderNotification(id = `${REMINDER_ID_PREFIX}${Date.now()}`) {
@@ -262,10 +335,10 @@ function reminderNotification(id = `${REMINDER_ID_PREFIX}${Date.now()}`) {
 }
 
 // A preview uses the real alert channel but never advances the reminder schedule.
-export async function testReminder(): Promise<void> {
+export async function testReminder(delayed = false): Promise<void> {
   await ensureNotificationChannels();
-  await notifee.displayNotification({
-    id: 'sipp-preview',
+  const preview: Notification = {
+    id: delayed ? 'sipp-lock-preview' : 'sipp-preview',
     title: 'Sipp · Test reminder',
     body: 'This is how your hydration reminders will sound.',
     android: {
@@ -279,7 +352,13 @@ export async function testReminder(): Promise<void> {
       sound: 'default',
       foregroundPresentationOptions: { sound: true, banner: true, list: true },
     },
-  });
+  };
+  if (!delayed) {
+    await notifee.displayNotification(preview);
+    return;
+  }
+  const exact = await getExactAlarmPermissionState().catch(() => false);
+  await scheduleAlert(preview, Date.now() + 30000, !!exact);
 }
 
 export async function handleNotificationEvent(
@@ -303,8 +382,15 @@ export async function handleNotificationEvent(
   if (type === EventType.DELIVERED) {
     const state = useHydrationStore.getState();
     if (state.reminders.enabled) {
-      const fallback = Date.now() + state.reminders.intervalMinutes * 60000;
-      await scheduleNextReminder(nextWidgetReminder(fallback));
+      await refreshQueue.catch(() => undefined);
+      const now = Date.now();
+      const pending = (await notifee.getTriggerNotificationIds())
+        .filter((key) => key.startsWith(REMINDER_ID_PREFIX))
+        .map((key) => Number(key.slice(REMINDER_ID_PREFIX.length)))
+        .filter((t) => t > now)
+        .sort((a, b) => a - b);
+      if (pending.length) syncWidget(pending[0]);
+      if (pending.length < 6) await refreshHydrationNotifications(true);
     }
     return;
   }
@@ -334,24 +420,34 @@ export async function handleNotificationEvent(
   }
 }
 
-export async function reconcileWidgets() {
+export async function reconcileWidgets(checkSchedule = false) {
   if (Platform.OS !== 'android') return;
   const count = consumePendingWidgetLogs();
   // A permission granted via system Settings does not change the persisted toggle.
-  const { authorizationStatus } = await notifee.getNotificationSettings();
+  const { authorizationStatus, android } =
+    await notifee.getNotificationSettings();
   const allowed =
     authorizationStatus === AuthorizationStatus.AUTHORIZED ||
     authorizationStatus === AuthorizationStatus.PROVISIONAL;
   if (
     count ||
     getPendingReminderSnooze() ||
-    (lastPermission !== undefined && allowed !== lastPermission)
+    (lastPermission !== undefined && allowed !== lastPermission) ||
+    (allowed &&
+      lastAlarmSetting !== undefined &&
+      lastAlarmSetting !== android.alarm) ||
+    (checkSchedule &&
+      allowed &&
+      useHydrationStore.getState().reminders.enabled &&
+      !(await notifee.getTriggerNotificationIds()).some((id) =>
+        id.startsWith(REMINDER_ID_PREFIX),
+      ))
   )
     await refreshHydrationNotifications(true);
 }
 
 export function subscribeToHydrationNotificationUpdates(): () => void {
-  if (Platform.OS === 'ios') return () => {};
+  if (Platform.OS !== 'android') return () => {};
   void refreshHydrationNotifications(true).catch(() => {});
   return useHydrationStore.subscribe((s, prev) => {
     if (
