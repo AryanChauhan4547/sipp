@@ -122,6 +122,7 @@ function VisibleGarden() {
   const html = sceneHTML({
     dormant: data.dormant,
     thirsty: data.thirsty,
+    stage: data.stage,
     reviving: data.reviving,
     eventData,
     month,
@@ -198,9 +199,9 @@ function VisibleGarden() {
             <Text style={ink}>
               {data.dormant
                 ? 'Wilted'
-                : data.thirsty
-                  ? 'Thirsty'
-                  : eventData.mood}{' '}
+                : ['Thirsty', 'Hopeful', 'Steady', 'Playful', 'Celebrating'][
+                    data.stage
+                  ]}{' '}
               Pip
             </Text>
           </View>

@@ -45,7 +45,7 @@ test('reopening preserves the stage and the mood evolves then clears', () => {
   expect(at(119)?.mood).toBe('Content');
   expect(at(120)?.tier).not.toBe('Daily');
 });
-test('each story has eight timed stages and all 29 stories appear', () => {
+test('each story has eight timed stages and all 37 stories appear', () => {
   const phases = new Map<string, Set<string>>();
   for (let i = 0; i < 366; i++)
     for (let minute = 420; minute < 1380; minute += 15) {
@@ -55,6 +55,6 @@ test('each story has eight timed stages and all 29 stories appear', () => {
       set.add(e.stage);
       phases.set(e.name, set);
     }
-  expect(phases.size).toBe(29);
+  expect(phases.size).toBe(37);
   for (const stages of phases.values()) expect(stages.size).toBe(8);
 });

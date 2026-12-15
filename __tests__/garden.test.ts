@@ -94,6 +94,11 @@ test('thirsty through exactly half of effective goal, independent from dormancy'
   expect([0, 1, 1749, 1750, 1751, 3500].map((ml) => check(ml).thirsty)).toEqual(
     [true, true, true, true, false, false],
   );
+  expect(
+    [0, 874, 875, 1749, 1750, 2624, 2625, 3499, 3500, 4000].map(
+      (ml) => check(ml).stage,
+    ),
+  ).toEqual([0, 0, 1, 1, 2, 2, 3, 3, 4, 4]);
   expect(check(0).dormant).toBe(false);
-  expect(new Set([...monthly, ...berries]).size).toBe(216);
+  expect(new Set([...monthly, ...berries]).size).toBe(288);
 });

@@ -91,6 +91,10 @@ export function growth(
     progress,
     health: dormant ? 0.08 : health,
     dormant,
+    stage: Math.min(
+      4,
+      Math.floor((4 * (totals.get(key) ?? 0)) / Math.max(1, todayGoal)),
+    ),
     thirsty: (totals.get(key) ?? 0) * 2 <= todayGoal,
     reviving: totals.size > 1 && totals.has(key) && !totals.has(stamp(1)),
     week,

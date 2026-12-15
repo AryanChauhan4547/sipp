@@ -7,6 +7,7 @@ export type Scene = {
   eventData: GardenEvent;
   dormant: boolean;
   thirsty: boolean;
+  stage: number;
   reviving: boolean;
   month: number;
   tree: number;
@@ -36,7 +37,7 @@ const c = document.querySelector('canvas').getContext('2d'),
   pi = Math.PI;
 c.scale(2, 2);
 const {
-  dormant,reviving,thirsty,treeArt,berryArt,month,
+  dormant,reviving,thirsty,stage:level,treeArt,berryArt,month,
   tree,
   berryId,
   target,
@@ -147,7 +148,7 @@ function leaf(x, y, len, angle, i, kind = species()) {
   c.restore();
 }
 function has(...names) {
-  const family={'Freezing drizzle':'Drizzle','Freezing rain':'Rain','Snow grains':'Snow','Snow showers':'Snow','Showers':'Rain',Frost:'Winter',Mist:'Fog',Dust:'Wind'};
+  const family={Blizzard:'Snow','Blowing snow':'Snow',Sleet:'Rain',Sandstorm:'Wind','Sea fog':'Fog','Freezing drizzle':'Drizzle','Freezing rain':'Rain','Snow grains':'Snow','Snow showers':'Snow','Showers':'Rain',Frost:'Winter',Mist:'Fog',Dust:'Wind'};
   return names.includes(weather)||names.includes(family[weather]);
 }
 function breeze() {
@@ -400,6 +401,24 @@ function fruit(x, y, s, i) {
 function weatherDetails(){
   c.save()
   c.globalAlpha=eventData?.intensity??.86
+  if(has('Blizzard','Blowing snow','Sandstorm','Sleet')){
+    const sand=has('Sandstorm'), dense=has('Blizzard','Sandstorm')
+    c.fillStyle=sand?'#df9f4a42':'#d8edff33';c.fillRect(0,0,440,440)
+    for(let i=0;i<(dense?86:45);i++){
+      const x=(i*47+time*(sand?100:175))%460-10
+      const y=has('Blowing snow')?385+28*sin(i+time):(i*71+time*(has('Sleet')?320:56))%440
+      line(x,y,x+6,y+1,x+12,y+(has('Sleet')?19:3),1+i%2,sand?'#c9964f':'#f9fcff')
+    }
+  }
+  if(has('Haze','Sea fog','Heat shimmer','Sun halo')){
+    if(has('Sun halo')){
+      for(let i=0;i<4;i++){c.strokeStyle=['#fff6b8','#fdddc2','#ffffff','#b9e6fc'][i];c.beginPath();c.arc(145,92,40+2*i+3*sin(time),0,2*pi);c.stroke()}
+    }else for(let i=0;i<14;i++){
+      const x=220+60*sin(i+time*.4),y=(has('Sea fog')?235:80)+i*12
+      if(has('Heat shimmer'))line(x+i*27-170,350,x+i*27-150+12*sin(time*2),297,x+i*27-170,250,3,'#fff3b660')
+      else oval(x,y,300,21,has('Haze')?'#ffdf9422':'#f0fcff38')
+    }
+  }
   if(has('Sunbeams')){
     for(let i=0;i<5;i++){
       c.fillStyle='#ffed9255';c.beginPath();c.moveTo(290+i*22,0)
@@ -683,7 +702,12 @@ function draw(ms) {
   const delight=eventData?.mood==='Delighted' ? .45+.38*sin(time*1.6) : 0;
   const tP = reduced ? 0 : time;
   const revival = reviving && !reduced && tP<3.4 ? sin(pi*tP/3.4) : 0;
-  const sad=dormant||(thirsty && revival<.12 && pulse<.1);
+  const resting=revival<.12 && pulse<.1;
+  const sad=dormant||(level===0 && resting);
+  const hopeful=level===1 && resting && !dormant;
+  const steady=level===2 && resting && !dormant;
+  const playful=level===3 && resting && !dormant;
+  const proud=level===4 && !dormant;
   const sigh = sad && !reduced ? Math.pow(Math.max(0,sin(tP*1.65)),4) : 0;
   const react = reduced?0:Math.pow(Math.max(0,sin(tP*.92)),3)
   const look=has('Fog','Clouds')?4*sin(tP*1.3):wet?2*sin(tP*3):0
@@ -694,6 +718,9 @@ function draw(ms) {
   c.save();
   c.translate(341+look, 402 - hop - 10*revival - (startled ? 5 : 0));
   c.rotate(sway)
+  if(hopeful)c.rotate(-.055+.035*sin(tP*1.9))
+  if(playful)c.rotate(.065*sin(tP*2.5))
+  if(proud)c.translate(0,-5*(1-Math.cos(tP*3)))
   if(dormant){
     c.rotate(.09+.025*sin(tP)+.018*sigh*sin(tP*22))
     c.scale(1+.018*sigh,1-.045*sigh)
@@ -831,13 +858,36 @@ function draw(ms) {
   }
   }else oval(220,305,8,5,"#bd894f");
   let blink = clamp(Math.abs(sin(time * 0.91)) * 19),
-    joy = sad?0:Math.max(revival, delight, pulse, clamp(1 - (time - shower) / 1.4)),
+    joy = sad?0:Math.max(proud?.7:0,revival, delight, pulse, clamp(1 - (time - shower) / 1.4)),
     sleep = !sad && !startled && (!eventData || content) && dark > 0.8 && joy < 0.1;
   for (let s of [-1, 1]) {
     let x = 220 + s * 26,
       y = 359 + 1.3 * sin(time * 2.5);
     oval(x + s * 10, y + 11, 9, 4.8, '#ffb09d');
-    if(sad){
+    if(hopeful||steady||playful||proud){
+      const lid=reduced?1:clamp(Math.abs(Math.cos(tP*.85))*10);
+      if(proud||playful&&s===1){
+        line(x-8,y+1,x,y-13,x+8,y+1,3.6,'#492431')
+      }else{
+        const size=hopeful?9:7;
+        oval(x,y,size,Math.max(1.4,(size+1)*lid),'#382538')
+        if(lid>.55){
+          oval(x-2.5,y-2,2.8,2.8,'#fffaf2')
+          oval(x+2,y+2,1.25,1.25,'white')
+          if(hopeful)oval(x,y+6,6,2,'#ade5f7')
+        }
+      }
+      if(hopeful){
+        line(x-s*7,y-14,x,y-10,x+s*7,y-11,2.1,'#804031')
+        if(s===1)oval(x+4,y+10+5*(1+sin(tP*1.8)),2.8,4.5,'#a2e8fc')
+      }
+      if(steady&&thirsty&&s===1)oval(x+5,y+8,2.1,2.9,'#ade5f7')
+      if(proud){
+        const z=4+1.2*sin(tP*3);
+        line(x+s*20-z,y-9,x+s*20,y-9,x+s*20+z,y-9,2,'#fff6a8')
+        line(x+s*20,y-9-z,x+s*20,y-9,x+s*20,y-9+z,2,'#fff6a8')
+      }
+    }else if(sad){
       const lid=reduced?1:clamp(Math.abs(Math.cos(tP*.83))*10);
       line(x-s*8,y-17,x,y-11,x+s*8,y-12,2.7,'#74382f');
       if(lid<.15)line(x-9,y,x,y+8,x+9,y,3,'#542639');
@@ -883,7 +933,11 @@ function draw(ms) {
         '#663332',
       );
   }
-  if(sad)line(212,375,220,364+2*sigh*sin(tP*19),228,375,3,"#663332");else if (startled) oval(220, 372, 6, 8, '#522c36');
+  if(hopeful)oval(220,372,3.6,3.8+sin(tP*2),'#552433');
+  else if(steady)line(213,369,220,379,227,369,3,'#522c36');
+  else if(playful)line(211,369,222,383,230,365,3.4,'#522c36');
+  else if(proud){oval(220,371,10,8,'#522137');oval(220,375,6,3.5,'#ff9aaa')}
+  else if(sad)line(212,375,220,364+2*sigh*sin(tP*19),228,375,3,"#663332");else if (startled) oval(220, 372, 6, 8, '#522c36');
   else if (curious) oval(220,370,3,4,'#5c3032');
   else if (content || eventData?.mood==='Cozy') line(211,368,220,381,229,368,3,'#522c36');
   else if (joy > 0.35 || (!sleep && h > 0.88)) {
@@ -905,6 +959,7 @@ function draw(ms) {
     }
   }
   if (hot && !sleep && !sad && !revival) {
+    c.save();c.translate(0,-28);
     line(189, 355, 220, 350, 251, 355, 5, '#233040');
     for (let s of [-1, 1]) {
       oval(220 + s * 27, 358, 20, 14, '#173749');
@@ -919,6 +974,7 @@ function draw(ms) {
         '#94c8ce',
       );
     }
+    c.restore();
     oval(271, 350 + ((tP * 22) % 23), 3, 6, '#c6f2ff');
   }
   if (has('Spring')) {

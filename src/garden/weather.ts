@@ -16,6 +16,7 @@ export function weatherEffect(
   month: number,
   south: boolean,
 ) {
+  if (code === 75 && wind >= 45) return 'Blowing snow';
   if ([56, 57].includes(code)) return 'Freezing drizzle';
   if ([66, 67].includes(code)) return 'Freezing rain';
   if (code === 77) return 'Snow grains';
@@ -72,6 +73,9 @@ export function gardenSky(date: Date, seed: number) {
       'Snow showers',
       'Frost',
       'Freezing rain',
+      'Blizzard',
+      'Blowing snow',
+      'Sleet',
       'Freezing drizzle',
     ],
     [
@@ -81,6 +85,9 @@ export function gardenSky(date: Date, seed: number) {
       'Wind',
       'Clear',
       'Clouds',
+      'Sun halo',
+      'Sea fog',
+      'Haze',
       'Dew',
       'Mist',
       'Sunbeams',
@@ -95,12 +102,18 @@ export function gardenSky(date: Date, seed: number) {
       'Thunderstorm',
       'Heavy rain',
       'Dust',
+      'Heat shimmer',
+      'Sandstorm',
+      'Haze',
       'Sunbeams',
       'Hail',
       'Showers',
       'Wind',
     ],
     [
+      'Sea fog',
+      'Haze',
+      'Sun halo',
       'Autumn',
       'Fog',
       'Wind',
@@ -120,7 +133,10 @@ export function gardenSky(date: Date, seed: number) {
     Math.floor(date.getHours() / 4);
   const sky =
     skies[(((slot * 5 + seed) % skies.length) + skies.length) % skies.length];
-  return (sky === 'Summer' || sky === 'Sunbeams') &&
+  return (sky === 'Summer' ||
+    sky === 'Sunbeams' ||
+    sky === 'Sun halo' ||
+    sky === 'Heat shimmer') &&
     (date.getHours() < 7 || date.getHours() >= 19)
     ? 'Clear'
     : sky;

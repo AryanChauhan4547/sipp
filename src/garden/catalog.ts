@@ -86,6 +86,51 @@ export const newTrees = [
     names:
       'Acerola|Cornelian cherry|Goumi|Bayberry|Nanking cherry|Beach cherry',
   },
+  {
+    shape: 3,
+    color: '#edb04c',
+    names:
+      'Marula|African star apple|Desert date|Monkey orange|Natal orange|Baobab fruit',
+  },
+  {
+    shape: 4,
+    color: '#6c3768',
+    names:
+      'African pear|Java olive|Davidson’s plum|Illawarra plum|Burdekin plum|Blue quandong',
+  },
+  {
+    shape: 3,
+    color: '#e98f32',
+    names: 'Cajá|Araza|Bacuri|Bacupari|Cupuaçu|Madroño',
+  },
+  {
+    shape: 2,
+    color: '#d83c50',
+    names:
+      'Pitanga preta|Grumichama|Camu camu|Strawberry guava|Chilean guava|Peanut butter fruit',
+  },
+  {
+    shape: 1,
+    color: '#83ad45',
+    names: 'Pawpaw|Pond apple|Rollinia|Atemoya|Mountain soursop|Ussurian pear',
+  },
+  {
+    shape: 6,
+    color: '#d4ac48',
+    names: 'Kakadu plum|Maprang|Pulasan|Lilly pilly|Lemon aspen|Wampee',
+  },
+  {
+    shape: 2,
+    color: '#ab314e',
+    names:
+      'Wild service berry|Hawthorn berry|Rowan berry|Chokecherry|Hackberry|Pin cherry',
+  },
+  {
+    shape: 3,
+    color: '#fbac33',
+    names:
+      'Yellow cherry plum|Naranjilla|Tamarillo|Persian lime|Rangpur lime|Oroblanco',
+  },
 ].flatMap(({ shape, color, names }) =>
   names.split('|').map((name) => ({ name, shape, color })),
 );
@@ -113,6 +158,30 @@ export const newBerries = [
     color: '#483556',
     names:
       'Dewberry|Marionberry|Youngberry|Olallieberry|Kotata berry|Silvanberry',
+  },
+  {
+    shape: 1,
+    color: '#414887',
+    names:
+      'Crowberry|Bog bilberry|Salal berry|Oregon grape|Black elderberry|Black chokeberry',
+  },
+  {
+    shape: 3,
+    color: '#ec6945',
+    names:
+      'Sea buckthorn|Buffaloberry|Bearberry|Partridgeberry|Wintergreen berry|Red chokeberry',
+  },
+  {
+    shape: 2,
+    color: '#c23858',
+    names:
+      'Red huckleberry|European stone bramble|Japanese strawberry|Korean bramble|Snow raspberry|Roseleaf raspberry',
+  },
+  {
+    shape: 4,
+    color: '#642d58',
+    names:
+      'Black huckleberry|Evergreen blackberry|Pacific blackberry|Cloud forest raspberry|Boulder raspberry|Mora de Castilla',
   },
 ].flatMap(({ shape, color, names }) =>
   names.split('|').map((name) => ({ name, shape, color })),
