@@ -38,6 +38,7 @@ export function registerResetCleanup(fn: () => Promise<void>) {
 
 export interface HydrationState extends Preferences {
   gardenSeed: number;
+  characterStart: string;
   gardenWeather: boolean;
   setGardenWeather: (enabled: boolean) => void;
   configure: (settings: Partial<Preferences>) => void;
@@ -76,6 +77,7 @@ export const useHydrationStore = create<HydrationState>()(
   persist(
     (set, get) => ({
       ...defaults,
+      characterStart: getLocalDateKey(new Date()),
       gardenSeed: Math.floor(Math.random() * 0x100000000),
       gardenWeather: false,
       setGardenWeather: (gardenWeather) => set({ gardenWeather }),
@@ -83,6 +85,7 @@ export const useHydrationStore = create<HydrationState>()(
       resetAllData: async () => {
         set({
           ...defaults,
+          characterStart: getLocalDateKey(new Date()),
           gardenSeed: Math.floor(Math.random() * 0x100000000),
           gardenWeather: false,
           dailyGoalMl: 3000,
@@ -292,6 +295,7 @@ export const useHydrationStore = create<HydrationState>()(
         };
       },
       partialize: (state) => ({
+        characterStart: state.characterStart,
         gardenSeed: state.gardenSeed,
         gardenWeather: state.gardenWeather,
         ...Object.fromEntries(
