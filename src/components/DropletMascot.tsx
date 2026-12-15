@@ -13,7 +13,8 @@ import {
   withSpring,
   type SharedValue,
 } from 'react-native-reanimated';
-import { mood } from '../store/summary';
+import { dailyMotion, gesturePose, milestone } from '../motion/daily';
+import { useHydrationStore } from '../store/hydrationStore';
 import { springs } from '../motion/springs';
 type N = SharedValue<number>;
 const outline =
@@ -54,13 +55,29 @@ export function DropletMascot({
       }
     },
   );
-  const face = useDerivedValue(() =>
-    mood(progress.value, time.value - play.value < 1200),
+  const day = useHydrationStore((s) => s.dayKey);
+  const seed = useHydrationStore((s) => s.gardenSeed);
+  const { gesture, motif } = dailyMotion(day, seed);
+  const pose = useDerivedValue(() => gesturePose(gesture, time.value * 0.002));
+  const face = useDerivedValue(() => milestone(progress.value));
+  const thirsty = useDerivedValue(() => Number(face.value === 0)),
+    happy = useDerivedValue(() => Number(face.value === 1)),
+    sunny = useDerivedValue(() => Number(face.value === 2)),
+    playful = useDerivedValue(() => Number(face.value === 3)),
+    goal = useDerivedValue(() => Number(face.value === 4));
+  const accent = useDerivedValue(() => {
+    const phase = time.value * 0.002 + motif,
+      dx = 4 * Math.sin(phase);
+    return [
+      { translateX: 34 + dx },
+      { translateY: -65 + 6 * Math.cos(phase) },
+      { rotate: 0.3 * Math.sin(phase) },
+      { scale: 0.9 + 0.14 * Math.sin(phase * 1.5) + squish.value * 0.25 },
+    ];
+  });
+  const sparkle = useDerivedValue(
+    () => 0.6 + 0.35 * Math.cos(time.value * 0.004),
   );
-  const thirsty = useDerivedValue(() => Number(face.value === 'thirsty')),
-    happy = useDerivedValue(() => Number(face.value === 'happy')),
-    goal = useDerivedValue(() => Number(face.value === 'goal')),
-    playful = useDerivedValue(() => Number(face.value === 'playful'));
   const eyes = useDerivedValue(() => [
     { translateY: -41 },
     {
@@ -71,14 +88,15 @@ export function DropletMascot({
     { translateY: 41 },
   ]);
   const body = useDerivedValue(() => [
-    { translateX: x.value },
+    { translateX: x.value + pose.value[0] },
     {
       translateY:
         y.value +
+        pose.value[1] +
         3 * Math.sin(time.value * 0.004 * (thirsty.value ? 0.7 : 1)) -
         goal.value * 4 * (1 - Math.cos(time.value * 0.004)),
     },
-    { rotate: angle.value },
+    { rotate: angle.value + pose.value[2] },
     { scaleX: scale * (1 + 0.09 * squish.value) },
     { scaleY: scale * (1 - 0.08 * squish.value) },
   ]);
@@ -86,10 +104,12 @@ export function DropletMascot({
     { translateY: -55 },
     { rotate: time.value * 0.0007 },
   ]);
-  const cheeks = useDerivedValue(() => happy.value + goal.value);
+  const cheeks = useDerivedValue(
+    () => sunny.value + goal.value,
+  );
   const grin = useDerivedValue(() => goal.value + playful.value);
   const splash = useDerivedValue(
-    () => happy.value * 0.78 + playful.value + goal.value,
+    () => sunny.value * 0.78 + playful.value + goal.value,
   );
   return (
     <Group transform={body}>
@@ -155,6 +175,15 @@ export function DropletMascot({
             strokeCap="round"
           />
         </Group>
+        <Group opacity={happy}>
+          {[-15, 15].map((cx) => (
+            <Group key={cx}>
+              <Oval x={cx - 7} y={-50} width={14} height={16} color={ink} />
+              <Circle cx={cx - 2} cy={-45} r={3.3} color="white" />
+              <Circle cx={cx + 3} cy={-39} r={1.7} color="#9ADFFC" />
+            </Group>
+          ))}
+        </Group>
         <Group opacity={playful}>
           <Circle cx={-16} cy={-42} r={6} color={ink} />
           <Circle cx={-18} cy={-44} r={2} color="white" />
@@ -196,12 +225,28 @@ export function DropletMascot({
         strokeWidth={3}
         strokeCap="round"
       />
+      <Group opacity={sunny}>
+        <Path path="M-9 -32 Q0 -11 9 -32Z" color={ink} />
+        <Oval x={-4} y={-26} width={8} height={3.5} color="#FFB4B6" />
+      </Group>
       <Group opacity={grin}>
         <Path
           path="M-11 -34 Q0 -32 11 -34 Q8 -16 0 -21 Q-9 -20 -11 -34"
           color={ink}
         />
         <Oval x={-6} y={-27} width={12} height={5} color="#F0A2A6" />
+      </Group>
+      <Group transform={accent}>
+        <Path path={motifs[motif]} color={colors[motif]} />
+        <Circle cx={10} cy={-9} r={2.3} opacity={sparkle} color="#fff" />
+        <Circle cx={-9} cy={6} r={1.7} color="#fff" />
+      </Group>
+      <Group opacity={goal}>
+        <Path
+          path="M-14 -79 L-16 -91 L-7 -85 L0 -96 L7 -85 L16 -91 L14 -79Z"
+          color="#FFCE58"
+        />
+        <Circle cx={0} cy={-85} r={2.7} color="white" />
       </Group>
       <Group opacity={goal} transform={orbit}>
         {[0, 2, 4].map((a) => (
@@ -238,3 +283,28 @@ function Ripple({ i, time, play }: { i: number; time: N; play: N }) {
     </Group>
   );
 }
+
+const motifs = [
+  'M0 8C-18 -4 -6 -13 0 -5C7 -13 17 -4 0 8Z',
+  'M0 -12 Q2 -2 10 0 Q2 2 0 12 Q-2 2 -10 0 Q-2 -2 0 -12Z',
+  'M-8 7 Q-10 -9 10 -9 Q10 9 -8 7Z',
+  'M0 -4C-9 -16 -13 -1 -5 0C-15 8 -2 14 0 5C5 15 14 7 6 0C15 -6 4 -15 0 -4Z',
+  'M0 -10 Q-14 7 0 9 Q14 7 0 -10Z',
+  'M0 -11 L3 -4 L11 -3 L5 2 L7 10 L0 6 L-7 10 L-5 2 L-11 -3 L-3 -4Z',
+  'M-3 -10 Q-7 5 10 5 A10 10 0 1 1 -3 -10Z',
+  'M-10 5 Q-14 -3 -6 -4 Q0 -17 6 -4 Q16 -2 10 5Z',
+  'M0 0 Q-17 -18 -9 1 Q-13 14 0 3 Q14 14 9 1 Q18 -18 0 0Z',
+  'M-9 -3 L0 -10 L9 -3 L0 10Z',
+];
+const colors = [
+  '#FF8799',
+  '#FFD269',
+  '#80CD9F',
+  '#FFABBD',
+  '#52BDE3',
+  '#FFCB52',
+  '#FFE896',
+  '#ECFCFF',
+  '#C6A2EF',
+  '#84E0D8',
+];

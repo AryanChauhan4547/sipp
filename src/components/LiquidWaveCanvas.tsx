@@ -31,6 +31,7 @@ export function LiquidWaveCanvas({
   width: w,
   height: h,
   progress,
+  faceProgress,
   gyro,
   event,
   celebrate,
@@ -38,6 +39,7 @@ export function LiquidWaveCanvas({
   width: number;
   height: number;
   progress: N;
+  faceProgress: N;
   gyro: boolean;
   event: number;
   celebrate: number;
@@ -239,7 +241,9 @@ export function LiquidWaveCanvas({
             <Bubble key={i} w={w} h={h} i={i} time={time} />
           ))}
           <Path path={line} style="stroke" strokeWidth={4} color="#467F9E" />
-          <DropletMascot {...{ time, x, y, angle, scale, play, progress }} />
+          <DropletMascot
+            {...{ time, x, y, angle, scale, play, progress: faceProgress }}
+          />
           {Array.from({ length: 24 }, (_, i) => (
             <Particle key={i} {...{ i, time, source, y, impact, w, party }} />
           ))}

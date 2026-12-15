@@ -1,4 +1,4 @@
-import { useMemo, useEffect, useState, useRef, useCallback } from 'react';
+import { useEffect, useState, useRef, useCallback } from 'react';
 import { useLocalSearchParams, router } from 'expo-router';
 import { View, Pressable, AppState, Linking, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,20 +24,20 @@ import { DRINK_CATALOG, matte } from '../theme/tokens';
 import { Header, Text, Sheet, Legend, Icon, row } from '../components/Matte';
 import { MotionPressable } from '../components/Controls';
 import { DrinkSheet, Boosts } from '../components/DrinkSheet';
-import { waterVolumes } from '../store/vessels';
 import { VolumeDialer } from '../components/VolumeDialer';
 import { MultiDrinkArc } from '../components/MultiDrinkArc';
 import { LiquidWaveCanvas } from '../components/LiquidWaveCanvas';
 import { LiveNumber } from '../components/RollingOdometer';
 import { light } from '../motion/feedback';
 import { springs, pourMl } from '../motion/springs';
+const steps = [150, 250, 500];
 export function HomeScreen() {
   const s = useHydrationStore(),
     t = useSippTheme(),
     insets = useSafeAreaInsets();
   const [{ width: w, height: h }, layout] = useState({ width: 0, height: 0 });
   const { customLog } = useLocalSearchParams<{ customLog?: string }>();
-  const steps = useMemo(() => waterVolumes(s.vessels), [s.vessels]);
+
   const drink = 'Water',
     [selection, setMl] = useState(250),
     ml = steps.includes(selection) ? selection : 250,
@@ -184,6 +184,9 @@ export function HomeScreen() {
   const pct = useDerivedValue(() =>
     completion(count.value, net + amount.value * factor, goal),
   );
+  const faceProgress = useDerivedValue(() =>
+    Math.min(1, (net + amount.value * factor) / goal),
+  );
   const progress = useDerivedValue(() =>
     withSpring(
       Math.min(1, (net + amount.value * factor) / goal),
@@ -217,7 +220,7 @@ export function HomeScreen() {
             width={w}
             height={h}
             gyro={s.gyroEnabled}
-            {...{ progress, event, celebrate: party }}
+            {...{ progress, faceProgress, event, celebrate: party }}
           />
           <View style={{ marginHorizontal: pad, marginTop: top }}>
             <Header title="TODAY">

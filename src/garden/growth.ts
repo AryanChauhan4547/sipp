@@ -46,6 +46,18 @@ export function growth(
     const day = getLocalDateKey(new Date(log.loggedAt));
     if (day <= key) totals.set(day, (totals.get(day) ?? 0) + log.hydrationMl);
   }
+  const stamp = (offset: number) =>
+    getLocalDateKey(new Date(date.getFullYear(), cal.month, cal.day - offset));
+  // Midnight alone never kills a plant. Wait for an entire missed calendar day.
+  const dormant = totals.size > 0 && !totals.has(key) && !totals.has(stamp(1));
+  const week = Array.from({ length: 7 }, (_, index) => {
+    const day = stamp(cal.weekDay - 1 - index);
+    return Math.min(
+      1,
+      (totals.get(day) ?? 0) /
+        Math.max(1, day === key ? todayGoal : (goals[day] ?? base)),
+    );
+  });
   let target = 0,
     progress = 0,
     health = 0.55;
@@ -84,7 +96,9 @@ export function growth(
     ...cal,
     target,
     progress,
-    health,
+    health: dormant ? 0.08 : health,
+    dormant,
+    week,
     ml: totals.get(key) ?? 0,
     archive,
   };

@@ -1,17 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  AppState,
-  ScrollView,
-  View,
-  Text,
-  StyleSheet,
-  Linking,
-} from 'react-native';
+import { AppState, ScrollView, View, Text, StyleSheet } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useReducedMotion } from 'react-native-reanimated';
+import Animated, { FadeInUp, useReducedMotion } from 'react-native-reanimated';
 import * as Location from 'expo-location';
-import { conditions } from '../garden/weather';
+import { conditions, gardenSky } from '../garden/weather';
 import { monthly, berries } from '../garden/catalog';
 import { gardenEvent } from '../garden/events';
 import { growth } from '../garden/growth';
@@ -125,7 +118,9 @@ function VisibleGarden() {
     [date, gardenSeed, logs, goals, baseGoal, dailyGoalMl],
   );
   const { month, tree, berryId, target, progress, health } = data;
+  const effect = sky?.weather ?? gardenSky(now, gardenSeed);
   const html = sceneHTML({
+    dormant: data.dormant,
     eventData,
     month,
     tree,
@@ -134,7 +129,7 @@ function VisibleGarden() {
     health,
     progress,
     reduced,
-    weather: sky?.weather ?? 'Clear',
+    weather: effect,
     forecast: sky?.forecast ?? null,
   });
   const muted = { color: t.inkMuted },
@@ -178,7 +173,7 @@ function VisibleGarden() {
         <Text style={muted}>
           {sky
             ? Math.round(sky.forecast.temperature_2m) + '°C · ' + sky.weather
-            : 'Local time'}
+            : 'Garden · ' + effect}
         </Text>
       </View>
       {eventData && (
@@ -248,10 +243,61 @@ function VisibleGarden() {
           </View>
         ))}
       </View>
-      <Text style={[muted, styles.copy]}>
-        Every day counts up to your goal. A new plant arrives on Monday and a
-        new tree on the first of each month.
-      </Text>
+      <View style={[styles.row, { paddingHorizontal: 10 }]}>
+        {data.week.map((value, i) => (
+          <Animated.View
+            key={i}
+            entering={
+              reduced ? undefined : FadeInUp.delay(55 * i).duration(380)
+            }
+            style={{ alignItems: 'center', gap: 5 }}
+            accessibilityLabel={
+              [
+                'Monday',
+                'Tuesday',
+                'Wednesday',
+                'Thursday',
+                'Friday',
+                'Saturday',
+                'Sunday',
+              ][i] +
+              ' ' +
+              Math.round(value * 100) +
+              '%'
+            }
+          >
+            <View
+              style={{
+                width: 28,
+                height: 31,
+                borderRadius: 15,
+                justifyContent: 'flex-end',
+                backgroundColor: t.accentSoft,
+                overflow: 'hidden',
+                borderWidth: i + 1 === data.weekDay ? 1 : 0,
+                borderColor: t.accent,
+              }}
+            >
+              <View
+                style={{
+                  backgroundColor: t.accent,
+                  height: value > 0 ? Math.max(3, 31 * value) : 0,
+                  borderRadius: 8,
+                }}
+              />
+            </View>
+            <Text
+              style={{
+                fontSize: 11,
+                color: i + 1 === data.weekDay ? t.accent : t.inkMuted,
+                fontWeight: '600',
+              }}
+            >
+              {'MTWTFSS'[i]}
+            </Text>
+          </Animated.View>
+        ))}
+      </View>
       {data.archive.length > 0 && (
         <Text style={[styles.kicker, muted]}>MY ORCHARD</Text>
       )}
@@ -263,23 +309,6 @@ function VisibleGarden() {
           </Text>
         </View>
       ))}
-      <Text style={[muted, styles.copy]}>
-        {gardenWeather
-          ? sky
-            ? 'Local weather by '
-            : 'Using the local clock while weather is unavailable. Data by '
-          : 'Optional local weather in Settings uses rounded coordinates with '}
-        <Text
-          accessibilityRole="link"
-          style={{ color: t.accent }}
-          onPress={() =>
-            void Linking.openURL('https://open-meteo.com/').catch(() => {})
-          }
-        >
-          Open-Meteo
-        </Text>
-        .
-      </Text>
     </ScrollView>
   );
 }
@@ -301,5 +330,4 @@ const styles = StyleSheet.create({
   name: { fontSize: 17, fontWeight: '700' },
   title: { fontSize: 29, letterSpacing: -1, fontWeight: '700' },
   kicker: { fontSize: 11, fontWeight: '700', letterSpacing: 1.4 },
-  copy: { fontSize: 13, lineHeight: 19 },
 });

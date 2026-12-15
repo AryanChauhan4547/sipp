@@ -81,12 +81,20 @@ function LogRow({
         >
           <DrinkIcon type={log.drinkType} size={32} />
           <View style={styles.logInfo}>
-            <Text style={{ fontWeight: '600', fontSize: 14 }}>
+            <Text style={{ fontSize: 16, fontWeight: '700' }}>
+              {drink.label}
+            </Text>
+            <Text
+              style={{
+                fontSize: 12,
+                color: theme.inkMuted,
+                fontVariant: ['tabular-nums'],
+              }}
+            >
               {new Date(log.loggedAt).toLocaleTimeString([], {
                 hour: 'numeric',
                 minute: '2-digit',
-              })}{' '}
-              · {drink.label} · {log.amountMl} ml
+              })}
             </Text>
             <Text
               style={[
@@ -98,6 +106,20 @@ function LogRow({
               ]}
             >
               {highlight(log.drinkType, log.amountMl)}
+            </Text>
+          </View>
+          <View style={{ alignItems: 'flex-end', gap: 5 }}>
+            <Text
+              style={{
+                fontWeight: '700',
+                fontSize: 16,
+                fontVariant: ['tabular-nums'],
+              }}
+            >
+              {log.amountMl.toLocaleString()} ml
+            </Text>
+            <Text style={{ color: theme.inkMuted, fontSize: 12 }}>
+              Net {log.hydrationMl.toLocaleString()} ml
             </Text>
           </View>
         </Animated.View>
@@ -540,10 +562,41 @@ export function AnalyticsScreen() {
       </View>
       {show && (
         <Sheet
-          title={date === dayKey ? 'TODAY’S LOGS' : 'Logs · ' + date}
+          title={
+            date === dayKey
+              ? 'Today’s logs'
+              : new Date(date + 'T12:00:00').toLocaleDateString('en-US', {
+                  weekday: 'short',
+                  month: 'short',
+                  day: 'numeric',
+                })
+          }
           close={() => setShow(false)}
         >
-          {!rows.length && <Text>No entries</Text>}
+          <View
+            style={{
+              flexDirection: 'row',
+              backgroundColor: theme.accentSoft,
+              padding: 14,
+              borderRadius: 16,
+              gap: 10,
+            }}
+          >
+            {[
+              ['Consumed', rawMl],
+              ['Net hydration', effectiveMl],
+            ].map(([label, value]) => (
+              <View key={label} style={{ flex: 1, gap: 4 }}>
+                <Text style={{ color: theme.inkMuted, fontSize: 12 }}>
+                  {label}
+                </Text>
+                <Text style={{ fontSize: 18, fontWeight: '700' }}>
+                  {value.toLocaleString()} ml
+                </Text>
+              </View>
+            ))}
+          </View>
+          {!rows.length && <Text>No drinks logged on this date.</Text>}
           {!!rows.length && (
             <View
               style={{
@@ -555,7 +608,7 @@ export function AnalyticsScreen() {
             >
               {rows
                 .slice()
-                .reverse()
+                .sort((a, b) => Date.parse(b.loggedAt) - Date.parse(a.loggedAt))
                 .map((l) => (
                   <Animated.View
                     key={l.id}
@@ -568,8 +621,11 @@ export function AnalyticsScreen() {
             </View>
           )}
           <Text style={{ color: theme.inkMuted, fontSize: 13 }}>
-            {rows.length} {rows.length === 1 ? 'entry' : 'entries'} logged · Net{' '}
-            {effectiveMl.toLocaleString('en-US')} ml
+            {rows.length > 0 &&
+              rows.length +
+                ' ' +
+                (rows.length === 1 ? 'entry' : 'entries') +
+                ' · Swipe left to delete'}
           </Text>
         </Sheet>
       )}

@@ -4,6 +4,7 @@ import type { GardenEvent } from './events';
 import type { Conditions } from './weather';
 export type Scene = {
   eventData: GardenEvent;
+  dormant:boolean;
   month: number;
   tree: number;
   berryId: number;
@@ -28,7 +29,7 @@ const c = document.querySelector('canvas').getContext('2d'),
   pi = Math.PI;
 c.scale(2, 2);
 const {
-  month,
+  dormant,month,
   tree,
   berryId,
   target,
@@ -486,9 +487,10 @@ function draw(ms) {
     scale = Math.sqrt(g);
   const high = [275, 300, 258, 268, 280, 242, 285, 205, 193, 206, 306, 278][t];
   const wide = [140, 96, 142, 131, 126, 153, 151, 105, 158, 150, 122, 135][t];
-  const H = 27 + scale * high,
+  const H = (target>0?27:0) + scale * high,
     W = scale * wide,
     wind = 5 * breeze() * sin(time * 1.4) + 9 * pulse * sin((time - tap) * 7);
+  if(target>0){
   const fork = base - H * (bush ? 0.025 : t === 5 ? 0.26 : 0.36);
   const stem = Math.max(1, H * (bush ? 0.022 : 0.063));
   line(220, base, 212, base - H * 0.13, 220, fork, stem, '#72452c');
@@ -540,6 +542,7 @@ function draw(ms) {
         dx = xx + side * (z ? 26 : 0) * a,
         dy = yy - (z ? 12 : 0) * a + 2 * sin(j + time);
       line(xx, yy, dx, yy, dx, dy, 2 * a + 0.1, '#80552e');
+      if(dormant)continue;
       for (let n = 0; n < 5; n++) {
         const angle =
           -pi +
@@ -559,6 +562,7 @@ function draw(ms) {
     const offset = t === 6 ? 40 : 17;
     buds.push([x, y + offset + H * (j % 2 ? 0.16 : 0.07), buds.length * 2, a]);
   }
+  } else oval(220,base-3,8,4,"#96653b",-.28);
   if (!pot)
     for (let j = -12; j <= 12; j++) {
       let x = 220 + j * 3;
@@ -576,7 +580,7 @@ function draw(ms) {
   for (let [x, y, i, a] of buds) {
     let f = clamp((g - 0.48 - i * 0.0175) * 10),
       b = clamp((g - 0.25 - i * 0.015) * 15) * (1 - f) * a;
-    if (b > 0.01 && t !== 9) {
+    if (!dormant && b > 0.01 && t !== 9) {
       for (let j = 0; j < 5; j++) {
         let r = j * pi * 0.4;
         oval(
@@ -590,7 +594,7 @@ function draw(ms) {
       }
       oval(x, y, 4 * b, 4 * b, '#ffba37');
     }
-    if (f > 0.01) {
+    if (!dormant && f > 0.01) {
       if (t === 6) line(x, y - 44, x, y - 26, x, y, 1.6, '#657939');
       fruit(x, y + 8 * f, f, i / 2);
     }
@@ -633,19 +637,26 @@ function draw(ms) {
   const curious=eventData?.mood==='Curious', content=eventData?.mood==='Content';
   const delight=eventData?.mood==='Delighted' ? .45+.38*sin(time*1.6) : 0;
   const tP = reduced ? 0 : time;
+  const react = reduced?0:Math.pow(Math.max(0,sin(tP*.92)),3)
+  const look=has('Fog','Clouds')?4*sin(tP*1.3):wet?2*sin(tP*3):0
+  const flinch=has('Hail','Heavy rain')?Math.pow(Math.abs(sin(tP*4)),6):0
+  const sway=has('Spring','Autumn')?.075*sin(tP*2):hot?-.06*react:0
+  const hop=has('Snow','Spring','Drizzle')&&!dormant?react*7:0
   oval(341, 400, 69, 10, '#254a4938');
   c.save();
-  c.translate(341, 402 - (startled ? 5 : 0));
+  c.translate(341+look, 402 - hop - (startled ? 5 : 0));
+  c.rotate(sway)
+  if(dormant)c.rotate(.10+sin(tP)*.02)
   if(curious)c.rotate(-.12);
   c.rotate(gust ? -0.105 + 0.04 * sin(tP * 5) : 0.016 * sin(tP * 2));
   if (cold) c.translate(1.45 * sin(tP * 26), 0);
-  const squash = startled ? 0.9 : 1 + 0.012 * sin(tP * 2.5);
+  const squash = startled ? 0.9 : 1 + 0.012 * sin(tP * 2.5) - flinch*.065 - (hot?.05*react:0);
   c.scale(0.79 / squash, 0.79 * squash);
   c.translate(-220, -400);
   if (wet) {
     c.save();
     c.translate(220, 156 + 4 * sin(tP * 3));
-    c.rotate(gust ? -0.15 : 0.05);
+    c.rotate((gust ? -0.15 : 0.05)+.06*sin(tP*2));
     line(0, -10, 0, 70, 0, 155, 4, '#895027');
     c.fillStyle = '#ef8653';
     c.fill(
@@ -701,6 +712,13 @@ function draw(ms) {
           '#ffb82b',
           '#352d52',
         ][variety];
+  if(dormant){
+    const bend=reduced?1:clamp(time/1.4)
+    for(const side of [-1,1]){
+      line(220,306,220+side*18,225,220+side*51,238+56*bend,4,'#916041')
+      oval(220+side*51,244+56*bend,7,13,'#b47d3d',-side*.4)
+    }
+  }else if(progress>0){
   const size = 0.13 + 0.87 * Math.sqrt(fill);
   for (let j = -2; j <= 2; j++) {
     const x = 220 + j * 35 * size + sin(time * 2 + j) * 3,
@@ -760,14 +778,15 @@ function draw(ms) {
     }
     c.restore();
   }
+  }else oval(220,305,8,5,"#bd894f");
   let blink = clamp(Math.abs(sin(time * 0.91)) * 19),
-    joy = Math.max(delight, pulse, clamp(1 - (time - shower) / 1.4)),
+    joy = dormant?0:Math.max(delight, pulse, clamp(1 - (time - shower) / 1.4)),
     sleep = !startled && (!eventData || content) && dark > 0.8 && joy < 0.1;
   for (let s of [-1, 1]) {
     let x = 220 + s * 26,
       y = 359 + 1.3 * sin(time * 2.5);
     oval(x + s * 10, y + 11, 9, 4.8, '#ffb09d');
-    if (!startled && (sleep || content || (gust && !curious) || joy > 0.35 || blink < 0.1))
+    if(dormant){line(x-8,y-2,x,y+8,x+8,y-2,3,"#663332")}else if (!startled && (sleep || content || (gust && !curious) || joy > 0.35 || blink < 0.1))
       line(x - 8, y, x, y + (sleep ? 9 : -13), x + 8, y, 3.5, '#42242c');
     else {
       if(curious){x+=4*sin(time*1.3);y-=3}
@@ -789,7 +808,7 @@ function draw(ms) {
         '#663332',
       );
   }
-  if (startled) oval(220, 372, 6, 8, '#522c36');
+  if(dormant)line(212,375,220,364,228,375,3,"#663332");else if (startled) oval(220, 372, 6, 8, '#522c36');
   else if (curious) oval(220,370,3,4,'#5c3032');
   else if (content || eventData?.mood==='Cozy') line(211,368,220,381,229,368,3,'#522c36');
   else if (joy > 0.35 || (!sleep && h > 0.88)) {
@@ -866,6 +885,11 @@ function draw(ms) {
     c.fillText('z', 272, 336 - 6 * sin(tP * 2));
     c.fillText('Z', 287, 317 - 6 * sin(tP * 2));
   }
+  if (has('Clear') && !sleep && !dormant && react>.05){
+    c.save();c.globalAlpha=react
+    for(let i=0;i<3;i++){const x=286+sin(tP+i)*12,y=323-i*18-22*react;line(x-5,y,x,y,x+5,y,2,'#fff6b1');line(x,y-5,x,y,x,y+5,2,'#fff6b1')}
+    c.restore()
+  }
   if (joy > 0) {
     c.save();
     c.globalAlpha = joy;
@@ -902,6 +926,10 @@ function draw(ms) {
       );
   }
 
+  if(dormant&&target>0){
+    for(let i=0;i<7;i++){const u=reduced?1:clamp((time-i*.21)/2.3)
+      oval(105+i*23+sin(u*9+i)*12,370-(1-u)*(30+scale*120),8,3,'#b87738',u*6+i)}
+  }
   particles();
   if (!reduced) requestAnimationFrame(draw);
 }

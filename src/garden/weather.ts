@@ -50,3 +50,22 @@ export async function conditions(
     weather: weatherEffect(data, new Date().getMonth(), lat < 0),
   };
 }
+
+// Decorative skies only. No network or location input.
+export function gardenSky(date: Date, seed: number) {
+  const season = Math.floor(((date.getMonth() + 1) % 12) / 3);
+  const skies = [
+    ['Snow', 'Winter', 'Fog', 'Clouds', 'Wind', 'Clear'],
+    ['Spring', 'Drizzle', 'Rain', 'Wind', 'Clear', 'Clouds'],
+    ['Summer', 'Clear', 'Clouds', 'Rain', 'Thunderstorm', 'Heavy rain'],
+    ['Autumn', 'Fog', 'Wind', 'Rain', 'Clouds', 'Clear'],
+  ][season];
+  const slot =
+    (Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000) *
+      6 +
+    Math.floor(date.getHours() / 4);
+  const sky = skies[(((slot * 5 + seed) % 6) + 6) % 6];
+  return sky === 'Summer' && (date.getHours() < 7 || date.getHours() >= 19)
+    ? 'Clear'
+    : sky;
+}
