@@ -7,6 +7,7 @@ import {
 import { restoredState, type HydrationBackup } from '../utils/hydrationBackup';
 import * as Clipboard from 'expo-clipboard';
 import { DeveloperSupport } from '../components/DeveloperSupport';
+import { supportReport } from '../utils/supportReport';
 import { version } from '../../package.json';
 import {
   isOffline,
@@ -489,12 +490,14 @@ export function SettingsScreen() {
         ),
       );
   }
-  async function emailSupport() {
+  const report = supportReport(version, Platform.OS, device.notify, device.alertHint);
+  async function emailSupport(body = '') {
+    const url = body ? CONTACT_URL + '&body=' + encodeURIComponent(body) : CONTACT_URL;
     setNotice('');
     try {
       // Keep the original tap gesture and allow composing a draft offline.
-      if (Platform.OS === 'web') window.location.assign(CONTACT_URL);
-      else await Linking.openURL(CONTACT_URL);
+      if (Platform.OS === 'web') window.location.assign(url);
+      else await Linking.openURL(url);
     } catch {
       setNotice(
         'No mail app opened. Copy the email address and paste it into your mail app.',
@@ -678,6 +681,13 @@ export function SettingsScreen() {
       <BackupSection />
       <Group name="DATA & PRIVACY">
         <Item
+          title="Review diagnostics"
+          onPress={() => {
+            setNotice('');
+            show('Review diagnostics');
+          }}
+        />
+        <Item
           title="Export Data (CSV)"
           onPress={() => {
             E('');
@@ -725,6 +735,24 @@ export function SettingsScreen() {
       {!!error && <Text style={{ color: theme.danger }}>{error}</Text>}
       {!!modal && (
         <Sheet title={modal} close={close}>
+          {modal === 'Review diagnostics' && (
+            <View style={{ gap: 14 }}>
+              <Text style={{ color: theme.ink }}>
+                Optional reminder report for {SUPPORT_EMAIL}. Your email address
+                is visible to support if you send the draft. No hydration logs are included.
+              </Text>
+              <Text selectable style={{ color: theme.ink, lineHeight: 24, fontWeight: '600' }}>
+                {report}
+              </Text>
+              <Chip label="Open email draft" action={() => void emailSupport(report)} />
+              <Chip label="Copy report" action={() => {
+                void Clipboard.setStringAsync(report)
+                  .then(ok => setNotice(ok ? 'Report copied' : 'Select the report to copy it.'))
+                  .catch(() => setNotice('Select the report to copy it.'));
+              }} />
+              {!!notice && <Text style={{ color: theme.ink }}>{notice}</Text>}
+            </View>
+          )}
           {modal === 'Daily Goal' && (
             <>
               <TextInput
@@ -857,8 +885,10 @@ export function SettingsScreen() {
           {modal === 'Privacy Policy' && (
             <Text>
               Sipp stores your drinks, settings and goals on this device. Shared
-              widgets and Live Activities can show your progress. We do not
-              collect, track or sell personal data. Export or reset your records
+              widgets and Live Activities can show your progress. Optional Garden weather sends
+              rounded coordinates to Open-Meteo. Support receives your email
+              address and any reviewed diagnostics only if you send an email.
+              We do not track you or sell data. Export or reset your records
               in Settings. Backups and exported files are separate.
             </Text>
           )}

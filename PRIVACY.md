@@ -8,4 +8,6 @@ Motion readings animate the liquid and are not saved. Sipp does not send your lo
 
 Export and recap files go to destinations you choose. Reset clears local tracking data and preferences. Copies you shared or backed up must be deleted separately.
 
+Settings → Review diagnostics displays the app version, platform, notification permission and any recognized reminder warning locally. You can copy the report or review it in a draft. Sending the email shares the contents and your sender address with Sipp support for troubleshooting. Request deletion by emailing [support](mailto:chauhanaryan815@gmail.com). No hydration records are attached.
+
 For support or privacy questions contact [Aryan Chauhan](https://github.com/AryanChauhan4547).
