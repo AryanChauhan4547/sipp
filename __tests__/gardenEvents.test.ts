@@ -1,6 +1,6 @@
 import { gardenEvent } from '../src/garden/events';
 
-test('each day, Monday week and calendar month has one uninterrupted event of its own', () => {
+test('each day gets a daily scene and a special, with seven different specials per Monday week', () => {
   const hours = { Daily: 0, Weekly: 0, Monthly: 0 };
   const events = new Map<string, Set<string>>();
   const days = 366;
@@ -26,9 +26,12 @@ test('each day, Monday week and calendar month has one uninterrupted event of it
   }
   expect(hours.Daily).toBe(days * 2);
   expect(hours.Monthly).toBe(12 * 5);
-  expect([52 * 3, 53 * 3]).toContain(hours.Weekly);
-  expect(events.size).toBe(days + 12 + hours.Weekly / 3);
-  expect([...events.values()].every((names) => names.size === 1)).toBe(true);
+  expect(hours.Weekly).toBe(366 * 3);
+  expect(events.size).toBe(days + 12 + Math.ceil(days / 7));
+  for (const [key, names] of events)
+    expect(names.size).toBe(
+      key.startsWith('Weekly:') ? (key === 'Weekly:52' ? 2 : 7) : 1,
+    );
 });
 test('reopening preserves the stage and the mood evolves then clears', () => {
   const start = [7, 8, 9, 10].find((h) =>
@@ -41,4 +44,17 @@ test('reopening preserves the stage and the mood evolves then clears', () => {
   expect(at(60)?.stage).toBe('Peak');
   expect(at(119)?.mood).toBe('Content');
   expect(at(120)?.tier).not.toBe('Daily');
+});
+test('each story has eight timed stages and all 29 stories appear', () => {
+  const phases = new Map<string, Set<string>>();
+  for (let i = 0; i < 366; i++)
+    for (let minute = 420; minute < 1380; minute += 15) {
+      const e = gardenEvent(new Date(2028, 0, i + 1, 0, minute), 345);
+      if (!e) continue;
+      const set = phases.get(e.name) ?? new Set<string>();
+      set.add(e.stage);
+      phases.set(e.name, set);
+    }
+  expect(phases.size).toBe(29);
+  for (const stages of phases.values()) expect(stages.size).toBe(8);
 });

@@ -1,10 +1,12 @@
 // Offline canvas shared by the sandboxed web frame and native WebView.
 // Only aggregate growth, catalog indices and current conditions enter the frame.
+import { newTrees, newBerries } from './catalog';
 import type { GardenEvent } from './events';
 import type { Conditions } from './weather';
 export type Scene = {
   eventData: GardenEvent;
   dormant: boolean;
+  thirsty: boolean;
   reviving: boolean;
   month: number;
   tree: number;
@@ -19,7 +21,11 @@ export type Scene = {
 export function sceneHTML(state: Scene) {
   return (
     '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; connect-src \'none\'"><style>body{margin:0;overflow:hidden}canvas{width:100%;display:block}</style><canvas width="880" height="880"></canvas><script>const state=' +
-    JSON.stringify(state).replaceAll('<', '\\u003c') +
+    JSON.stringify({
+      ...state,
+      treeArt: newTrees[state.tree - 84],
+      berryArt: newBerries[state.berryId - 24],
+    }).replaceAll('<', '\\u003c') +
     ';' +
     renderer +
     '</script>'
@@ -30,7 +36,7 @@ const c = document.querySelector('canvas').getContext('2d'),
   pi = Math.PI;
 c.scale(2, 2);
 const {
-  dormant,reviving,month,
+  dormant,reviving,thirsty,treeArt,berryArt,month,
   tree,
   berryId,
   target,
@@ -45,7 +51,7 @@ const weather = eventData ? (eventData.stage==='Afterglow'?'Clear':eventData.eff
 const forecast = eventData ? null : measured;
 const current = () => tree;
 const variety =
-  berryId < 8
+  berryArt ? berryArt.shape : berryId < 8
     ? berryId
     : [5, 5, 1, 6, 4, 2, 2, 5, 3, 1, 0, 0, 4, 6, 1, 7][berryId - 8];
 let g = reduced ? target : Math.max(0,target-.025),
@@ -66,7 +72,7 @@ const pigment =
     ' ',
   );
 function species() {
-  return current() < 12 ? current() : shapes[current() - 12];
+  return treeArt ? treeArt.shape : current() < 12 ? current() : shapes[current() - 12];
 }
 const glazes = [
   '#ee9355',
@@ -141,7 +147,8 @@ function leaf(x, y, len, angle, i, kind = species()) {
   c.restore();
 }
 function has(...names) {
-  return names.includes(weather);
+  const family={'Freezing drizzle':'Drizzle','Freezing rain':'Rain','Snow grains':'Snow','Snow showers':'Snow','Showers':'Rain',Frost:'Winter',Mist:'Fog',Dust:'Wind'};
+  return names.includes(weather)||names.includes(family[weather]);
 }
 function breeze() {
   return has('Wind', 'Heavy rain', 'Thunderstorm') ? 2.8 : 1;
@@ -153,7 +160,7 @@ function atmosphere() {
     const top = {
       Spring: '#f7bedb',
       Autumn: '#ffab53',
-      Winter: '#d9eeff',
+      Winter: '#d9eeff', Frost: '#b9edf8',
       Summer: '#ffe883',
     }[weather];
     c.globalAlpha = 0.32 * (1 - dark);
@@ -341,7 +348,7 @@ function fruit(x, y, s, i) {
     ['#ffc154', '#fb6c16', '#c7480f'],
   ][type];
   if (current() >= 12)
-    colors = ['#fff5a9', '#' + pigment[current() - 12], '#603629'];
+    colors = ['#fff5a9', treeArt?.color ?? '#' + pigment[current() - 12], '#603629'];
   colors.forEach((a, j) => f.addColorStop(j / 2, a));
   line(0, -9, 1, -20, 5, -23, 2, '#64462b');
   if (type === 2) {
@@ -390,13 +397,39 @@ function fruit(x, y, s, i) {
   c.restore();
 }
 // The event sky sits behind the trees. The real observation remains in the app header.
+function weatherDetails(){
+  c.save()
+  c.globalAlpha=eventData?.intensity??.86
+  if(has('Sunbeams')){
+    for(let i=0;i<5;i++){
+      c.fillStyle='#ffed9255';c.beginPath();c.moveTo(290+i*22,0)
+      c.lineTo(15+i*74+20*sin(time*.6),360);c.lineTo(50+i*74,360);c.fill()
+    }
+  }
+  if(has('Freezing drizzle','Freezing rain','Snow grains','Snow showers','Frost','Showers','Dust','Mist','Dew')){
+    const ice=has('Freezing drizzle','Freezing rain','Snow grains','Snow showers','Frost')
+    for(let i=0;i<36;i++){
+      const t=(time*.34+i*.137)%1,x=(i*83+time*(has('Dust')?67:0))%440
+      if(has('Dew'))oval(x,365+i%6*11,2+t,3+t,'#ccf7ff')
+      if(has('Mist'))oval(x+24*sin(time*.5),100+i*8,110,9,'#ffffff13')
+      if(has('Dust'))oval(x,186+120*sin(i+time*.6),4,2,'#edb350aa')
+      if(has('Showers')){c.strokeStyle='#ceefff';c.beginPath();c.ellipse(x,355+i%7*10,12*t,3*t,0,0,2*pi);c.stroke()}
+      if(ice){
+        const y=has('Frost')?370+i%6*9:t*410
+        const r=has('Snow grains')?1.6:has('Snow showers')?5:3
+        for(let a=0;a<3;a++){const dx=r*sin(a*pi/3),dy=r*Math.cos(a*pi/3);line(x-dx,y-dy,x,y,x+dx,y+dy,1.3,'#ebffff')}
+      }
+    }
+  }
+  c.restore()
+}
 function storySky(){
  if(!eventData)return
  const {name,tier,stage}=eventData
  const peak=stage==='Peak'
  const fading=stage==='Afterglow'
  c.save()
- c.globalAlpha=peak?1:.65
+ c.globalAlpha=eventData.intensity
  if(tier==='Monthly'){
    c.fillStyle=grad(0,355,'#0d1846',fading?'#f6ad8c77':'#3d437766')
    c.fillRect(0,0,440,355)
@@ -405,7 +438,7 @@ function storySky(){
      oval(i*137%440,(i*i*37)%202,r,r,'#fff6cd')
    }
  }
- if(name==='Aurora snowfall'){
+ if(name==='Aurora snowfall'||name==='Polar lights'){
    for(let band=0;band<3;band++){
      const y=85+band*34+18*sin(time*.6+band)
      c.fillStyle=grad(0,y+36,'#4e77ff00',['#51ffe9cc','#b68bffa6','#80ffc887'][band])
@@ -417,12 +450,23 @@ function storySky(){
      c.fill()
    }
  }
- if(name==='Midnight meteors'||(tier==='Monthly'&&fading)){
+ if(name==='Midnight meteors'||name==='Starfall showers'||(tier==='Monthly'&&fading)){
    for(let i=0;i<(peak?8:3);i++){
      const u=(time*.36+i*.347)%1,x=(i*113)%550+90-u*350,y=u*255
      c.globalAlpha=sin(pi*u)
      line(x,y,x+43,y-31,x+87,y-63,1.8,'#ffe8b390')
      oval(x,y,3,3,'#fffce2')
+   }
+ }
+ if(['Ice halo','Harvest moon','Winter crown'].includes(name)){
+   const size=name==='Harvest moon'?45:26
+   oval(288,96,size,size,name==='Harvest moon'?'#ffc981':'#e6f6ff')
+   for(let i=0;i<3;i++){c.beginPath();c.arc(288,96,size+10+i*9+4*sin(time+i),0,2*pi);c.strokeStyle='#fffadc77';c.stroke()}
+ }
+ if(name==='Firefly festival'||name==='Diamond dust'){
+   for(let i=0;i<64;i++){
+     const r=2+1.8*sin(time*2+i)
+     oval(i*41%440+10*sin(i+time),120+i*31%230+17*sin(i-time),r,r,name==='Firefly festival'?'#ffec70':'#befaff')
    }
  }
  if(name==='Moonlit lanterns'){
@@ -433,7 +477,7 @@ function storySky(){
     oval(x,y,28,28,glow);oval(x,y,7,10,'#ffad43');oval(x,y+6,5,3,'#fff5a3')
    }
  }
- if(name==='Rainbow rain'||(name==='Sun shower'&&fading)){
+ if(name==='Rainbow rain'||name==='Moonbow'||(name==='Sun shower'&&fading)){
   c.globalAlpha=fading?.85:.5
   ;['#ff776e','#ffb555','#ffe989','#84dc99','#74bff1','#b99bec'].forEach((tone,i)=>{
     c.beginPath();c.arc(234,256,209-i*7,pi,2*pi);c.strokeStyle=tone;c.lineWidth=7;c.stroke()
@@ -639,7 +683,8 @@ function draw(ms) {
   const delight=eventData?.mood==='Delighted' ? .45+.38*sin(time*1.6) : 0;
   const tP = reduced ? 0 : time;
   const revival = reviving && !reduced && tP<3.4 ? sin(pi*tP/3.4) : 0;
-  const sigh = dormant && !reduced ? Math.pow(Math.max(0,sin(tP*1.65)),4) : 0;
+  const sad=dormant||(thirsty && revival<.12 && pulse<.1);
+  const sigh = sad && !reduced ? Math.pow(Math.max(0,sin(tP*1.65)),4) : 0;
   const react = reduced?0:Math.pow(Math.max(0,sin(tP*.92)),3)
   const look=has('Fog','Clouds')?4*sin(tP*1.3):wet?2*sin(tP*3):0
   const flinch=has('Hail','Heavy rain')?Math.pow(Math.abs(sin(tP*4)),6):0
@@ -689,7 +734,7 @@ function draw(ms) {
   oval(220, 311, 75, 15, '#ffbd8a');
   oval(220, 310, 64, 10, '#684231');
   const tone =
-    berryId >= 8
+    berryArt ? berryArt.color : berryId >= 8
       ? [
           '#fff4d4',
           '#f58fa6',
@@ -786,13 +831,13 @@ function draw(ms) {
   }
   }else oval(220,305,8,5,"#bd894f");
   let blink = clamp(Math.abs(sin(time * 0.91)) * 19),
-    joy = dormant?0:Math.max(revival, delight, pulse, clamp(1 - (time - shower) / 1.4)),
-    sleep = !dormant && !startled && (!eventData || content) && dark > 0.8 && joy < 0.1;
+    joy = sad?0:Math.max(revival, delight, pulse, clamp(1 - (time - shower) / 1.4)),
+    sleep = !sad && !startled && (!eventData || content) && dark > 0.8 && joy < 0.1;
   for (let s of [-1, 1]) {
     let x = 220 + s * 26,
       y = 359 + 1.3 * sin(time * 2.5);
     oval(x + s * 10, y + 11, 9, 4.8, '#ffb09d');
-    if(dormant){
+    if(sad){
       const lid=reduced?1:clamp(Math.abs(Math.cos(tP*.83))*10);
       line(x-s*8,y-17,x,y-11,x+s*8,y-12,2.7,'#74382f');
       if(lid<.15)line(x-9,y,x,y+8,x+9,y,3,'#542639');
@@ -802,9 +847,10 @@ function draw(ms) {
         oval(x+4,y+lid,1.7,1.7*lid,'white');
         oval(x,y+7*lid,8,3*lid,'#86d9f4');
       }
-      const u=reduced?.19:(tP*.37+(s>0?.48:0))%1;
+      const u=reduced?.19:(tP*(dormant?.37:.19)+(s>0?.48:0))%1;
       const tx=x+s*6, ty=y+9+39*u*u;
       c.save();
+      if(!dormant && (s<0||u<.42)){c.restore();continue}
       if(u<.82){
         c.globalAlpha=clamp(u*9);
         oval(tx,ty,3.5,4+u*3,'#86d9f4');
@@ -825,7 +871,7 @@ function draw(ms) {
       oval(x - 2, y - 3, 3, 3 * blink, 'white');
       oval(x + 3, y + 1, 1.4, 1.4, 'white');
     }
-    if (!dormant && h < 0.57 && !content && joy<.35 && !cold)
+    if (!sad && h < 0.57 && !content && joy<.35 && !cold)
       line(
         x - 7,
         y - 13 - s * 3,
@@ -837,7 +883,7 @@ function draw(ms) {
         '#663332',
       );
   }
-  if(dormant)line(212,375,220,364+2*sigh*sin(tP*19),228,375,3,"#663332");else if (startled) oval(220, 372, 6, 8, '#522c36');
+  if(sad)line(212,375,220,364+2*sigh*sin(tP*19),228,375,3,"#663332");else if (startled) oval(220, 372, 6, 8, '#522c36');
   else if (curious) oval(220,370,3,4,'#5c3032');
   else if (content || eventData?.mood==='Cozy') line(211,368,220,381,229,368,3,'#522c36');
   else if (joy > 0.35 || (!sleep && h > 0.88)) {
@@ -858,7 +904,7 @@ function draw(ms) {
       c.globalAlpha = 1;
     }
   }
-  if (hot && !sleep && !dormant && !revival) {
+  if (hot && !sleep && !sad && !revival) {
     line(189, 355, 220, 350, 251, 355, 5, '#233040');
     for (let s of [-1, 1]) {
       oval(220 + s * 27, 358, 20, 14, '#173749');
@@ -914,7 +960,7 @@ function draw(ms) {
     c.fillText('z', 272, 336 - 6 * sin(tP * 2));
     c.fillText('Z', 287, 317 - 6 * sin(tP * 2));
   }
-  if (has('Clear') && !sleep && !dormant && react>.05){
+  if (has('Clear') && !sleep && !sad && react>.05){
     c.save();c.globalAlpha=react
     for(let i=0;i<3;i++){const x=286+sin(tP+i)*12,y=323-i*18-22*react;line(x-5,y,x,y,x+5,y,2,'#fff6b1');line(x,y-5,x,y,x,y+5,2,'#fff6b1')}
     c.restore()
@@ -971,6 +1017,7 @@ function draw(ms) {
       oval(105+i*23+sin(u*9+i)*12,370-(1-u)*(30+scale*120),8,3,'#b87738',u*6+i)}
   }
   particles();
+  weatherDetails();
   if (!reduced) requestAnimationFrame(draw);
 }
 document.addEventListener('click', () => {

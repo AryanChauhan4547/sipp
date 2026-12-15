@@ -121,6 +121,7 @@ function VisibleGarden() {
   const effect = sky?.weather ?? gardenSky(now, gardenSeed);
   const html = sceneHTML({
     dormant: data.dormant,
+    thirsty: data.thirsty,
     reviving: data.reviving,
     eventData,
     month,
@@ -194,7 +195,14 @@ function VisibleGarden() {
             <Text style={[styles.name, ink, { flexShrink: 1 }]}>
               {eventData.name}
             </Text>
-            <Text style={ink}>{eventData.mood} Pip</Text>
+            <Text style={ink}>
+              {data.dormant
+                ? 'Wilted'
+                : data.thirsty
+                  ? 'Thirsty'
+                  : eventData.mood}{' '}
+              Pip
+            </Text>
           </View>
         </View>
       )}

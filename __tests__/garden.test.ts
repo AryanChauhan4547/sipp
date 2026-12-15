@@ -7,13 +7,17 @@ const calendar = (y: number, m: number, d: number) =>
   gardenCalendar(date(y, m, d), seed);
 test('monthly and weekly decks are stable and independent', () => {
   expect(
-    new Set(Array.from({ length: 84 }, (_, m) => calendar(2026, m + 1, 1).tree))
-      .size,
+    new Set(
+      Array.from(
+        { length: monthly.length },
+        (_, m) => calendar(2026, m + 1, 1).tree,
+      ),
+    ).size,
   ).toBe(monthly.length);
   expect(
     new Set(
       Array.from(
-        { length: 24 },
+        { length: berries.length },
         (_, w) => calendar(2026, 1, w * 7 + 1).berryId,
       ),
     ).size,
@@ -65,4 +69,31 @@ test('all weather families including southern autumn', () => {
     'Thunderstorm',
     'Hail',
   ]);
+});
+test('thirsty through exactly half of effective goal, independent from dormancy', () => {
+  const today = date(2026, 12, 15);
+  const check = (ml: number) =>
+    growth(
+      today,
+      seed,
+      ml
+        ? [
+            {
+              id: '1',
+              loggedAt: today.toISOString(),
+              drinkType: 'Water',
+              amountMl: ml,
+              hydrationMl: ml,
+            },
+          ]
+        : [],
+      {},
+      3000,
+      3500,
+    );
+  expect([0, 1, 1749, 1750, 1751, 3500].map((ml) => check(ml).thirsty)).toEqual(
+    [true, true, true, true, false, false],
+  );
+  expect(check(0).dormant).toBe(false);
+  expect(new Set([...monthly, ...berries]).size).toBe(216);
 });

@@ -78,7 +78,10 @@ export function growth(
     const old = gardenCalendar(new Date(y, m - 1, 1), seed);
     return {
       month,
-      name: monthly[old.tree],
+      // Keep fruit names from the original 84-tree archive before this release.
+      name: monthly[
+        month < '2026-12' ? pick(84, seed, y * 12 + m - 1) : old.tree
+      ],
       growth: Math.round((100 * sum) / old.days),
     };
   }).sort((a, b) => b.month.localeCompare(a.month));
@@ -88,6 +91,7 @@ export function growth(
     progress,
     health: dormant ? 0.08 : health,
     dormant,
+    thirsty: (totals.get(key) ?? 0) * 2 <= todayGoal,
     reviving: totals.size > 1 && totals.has(key) && !totals.has(stamp(1)),
     week,
     ml: totals.get(key) ?? 0,

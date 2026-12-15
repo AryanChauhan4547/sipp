@@ -13,6 +13,7 @@ import {
   useSharedValue,
   useAnimatedReaction,
   withSpring,
+  withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
 import { dailyMotion, gesturePose, milestone } from '../motion/daily';
@@ -63,6 +64,7 @@ export function DropletMascot({
   const pose = useDerivedValue(() => gesturePose(gesture, time.value * 0.002));
   const face = useDerivedValue(() => milestone(progress.value));
   const thirsty = useDerivedValue(() => Number(face.value === 0)),
+    happy = useDerivedValue(() => Number(face.value === 1)),
     sunny = useDerivedValue(() => Number(face.value === 2)),
     playful = useDerivedValue(() => Number(face.value === 3)),
     goal = useDerivedValue(() => Number(face.value === 4));
@@ -106,24 +108,40 @@ export function DropletMascot({
     { rotate: time.value * 0.0007 },
   ]);
   const identity = useMemo(() => dailyFace(day, seed), [day, seed]);
-  const open = useDerivedValue(() => 1 - playful.value);
+  const reveal = useSharedValue(1);
+  useAnimatedReaction(
+    () => face.value,
+    (next, prior) => {
+      if (prior !== null && next !== prior) {
+        reveal.value = 0;
+        reveal.value = withTiming(1, { duration: 320 });
+      }
+    },
+  );
+  const expression = useDerivedValue(() => [
+    { translateY: -40 + 3 * (1 - reveal.value) },
+    { scale: 0.93 + 0.07 * reveal.value },
+    { translateY: 40 },
+  ]);
+  const open = useDerivedValue(() => 1 - playful.value - goal.value);
+  const left = useDerivedValue(() => 1 - goal.value);
+  const { w, d, ry, rx } = identity;
   const gaze = useDerivedValue(() => [
     { translateX: 1.4 * Math.sin(time.value * 0.0018 + gesture) },
     { translateY: -42 + thirsty.value * 1.8 - goal.value * 1.5 },
     { scale: 1 + goal.value * 0.1 + squish.value * 0.09 },
   ]);
   const pout = useDerivedValue(() => [
-    { translateY: -29 + thirsty.value * 3 },
-    { scaleX: 1 + playful.value * 0.16 + goal.value * 0.22 },
-    {
-      scaleY: thirsty.value
-        ? -(0.78 + 0.08 * Math.sin(time.value * 0.009))
-        : 1 + 0.3 * sunny.value + 0.4 * goal.value,
-    },
+    { translateY: -26 + 0.5 * Math.sin(time.value * 0.006) },
   ]);
   const tear = useDerivedValue(() => [
-    { translateY: 2 * Math.sin(time.value * 0.004) },
+    { translateX: 21 },
+    { translateY: -34 + 12 * Math.pow((time.value % 3200) / 3200, 2) },
+    { scale: 0.75 + 0.25 * Math.sin(time.value * 0.002) },
   ]);
+  const tearAlpha = useDerivedValue(
+    () => 1 - Math.pow((time.value % 3200) / 3200, 6),
+  );
   const blush = useDerivedValue(
     () => 0.65 + 0.2 * Math.sin(time.value * 0.004) + 0.15 * goal.value,
   );
@@ -167,75 +185,139 @@ export function DropletMascot({
       <Path path="M-26 -19 Q-2 5 25 -21 Q6 12 -26 -19" color="#DDF6FF" />
       <Path path="M-23 -60 Q-15 -79 -10 -77 Q-13 -63 -23 -60" color="white" />
       <Circle cx={-25} cy={-56} r={2} color="white" />
-      {[-24, 24].map((cx) => (
-        <Oval
-          key={cx}
-          opacity={blush}
-          x={cx - 6}
-          y={-34}
-          width={12}
-          height={7}
-          color="#F2B8BA"
-        />
-      ))}
-      <Group transform={eyes}>
-        <Group transform={gaze}>
-          {[-1, 1].map((side) => (
-            <Group
-              key={side}
-              transform={[{ translateX: side * 16 }]}
-              opacity={side === 1 ? open : 1}
-            >
-              <Path
-                path={identity.eye}
-                transform={[{ scaleX: -side }]}
-                color={ink}
-              />
-              <Circle cx={-2} cy={-2} r={2.5} color="white" />
-              <Circle cx={2} cy={3} r={1.6} color="#A4EAFF" opacity={sparkle} />
-            </Group>
-          ))}
+      <Group transform={expression}>
+        {[-24, 24].map((cx) => (
+          <Oval
+            key={cx}
+            opacity={blush}
+            x={cx - 6}
+            y={-34}
+            width={12}
+            height={7}
+            color="#F2B8BA"
+          />
+        ))}
+        <Group transform={eyes}>
+          <Group transform={gaze}>
+            {[-1, 1].map((side) => (
+              <Group
+                key={side}
+                transform={[{ translateX: side * 16 }]}
+                opacity={side === 1 ? open : left}
+              >
+                <Path
+                  path={identity.eye}
+                  transform={[{ scaleX: -side }]}
+                  color={ink}
+                />
+                <Oval
+                  x={-rx * 0.69}
+                  y={ry * 0.14}
+                  width={rx * 1.38}
+                  height={ry * 0.72}
+                  color="#407E9A"
+                />
+                <Circle cx={-2} cy={-2.5} r={2.65} color="white" />
+                <Circle
+                  cx={2.2}
+                  cy={2.2}
+                  r={1.45}
+                  color="#EDFDFF"
+                  opacity={sparkle}
+                />
+                <Oval
+                  opacity={thirsty}
+                  x={-rx * 0.7}
+                  y={ry * 0.6}
+                  width={rx * 1.4}
+                  height={2.7}
+                  color="#B3EFFF"
+                />
+              </Group>
+            ))}
+          </Group>
+          <Path
+            opacity={playful}
+            path="M10 -41 Q15 -50 23 -43"
+            style="stroke"
+            color={ink}
+            strokeWidth={3}
+            strokeCap="round"
+            strokeJoin="round"
+          />
         </Group>
-        <Path
-          opacity={playful}
-          path="M23 -47 L11 -42 L23 -39"
-          style="stroke"
-          color={ink}
-          strokeWidth={3}
-          strokeCap="round"
-          strokeJoin="round"
-        />
-      </Group>
-      <Group opacity={thirsty}>
-        <Path
-          path="M-22 -53 Q-16 -53 -12 -57 M22 -53 Q16 -53 12 -57"
-          color={ink}
-          style="stroke"
-          strokeWidth={2.4}
-          strokeCap="round"
-        />
-        <Group transform={tear}>
-          <Path path="M29 -31 Q20 -16 29 -16 Q38 -16 29 -31" color="#6097B9" />
-          <Circle cx={29} cy={-21} r={3} color="#DBF5FF" />
+        <Group opacity={thirsty}>
+          <Path
+            path="M-22 -53 Q-16 -53 -12 -57 M22 -53 Q16 -53 12 -57"
+            color={ink}
+            style="stroke"
+            strokeWidth={2.4}
+            strokeCap="round"
+          />
+          <Group transform={tear} opacity={tearAlpha}>
+            <Path path="M0 -3 C-10 8 9 8 0 -3Z" color="#55B5E3" />
+            <Circle cx={-1} cy={1.7} r={1.15} color="white" />
+          </Group>
+          <Group transform={pout}>
+            <Path
+              path={`M-${w} 0 Q0 -${d} ${w} 0`}
+              color={ink}
+              style="stroke"
+              strokeWidth={2.8}
+              strokeCap="round"
+            />
+          </Group>
         </Group>
-      </Group>
-      <Group transform={pout}>
+        <Group opacity={happy} transform={[{ translateY: -30 }]}>
+          <Path
+            path={identity.smile}
+            color={ink}
+            style="stroke"
+            strokeWidth={2.6}
+            strokeCap="round"
+          />
+        </Group>
         <Group opacity={sunny}>
-          <Path path="M-6 0 Q0 14 6 0Z" color={ink} />
-          <Oval x={-3} y={3} width={6} height={3.5} color="#FFB4B6" />
+          <Path
+            path={`M-${w + 1} -31 Q0 -29 ${w + 1} -31 Q0 -${21 - d} -${w + 1} -31`}
+            color={ink}
+          />
+          <Oval x={-3.4} y={-26} width={6.8} height={3.2} color="#FF9CA9" />
+        </Group>
+        <Group opacity={playful}>
+          <Path
+            path={`M-${w} -30 Q1 -${19 - d / 2} ${w + 2} -33`}
+            style="stroke"
+            color={ink}
+            strokeWidth={3}
+            strokeCap="round"
+          />
+          <Path
+            path="M22 -52 Q25 -55 28 -53"
+            style="stroke"
+            color={ink}
+            strokeWidth={2}
+            strokeCap="round"
+          />
         </Group>
         <Group opacity={goal}>
-          <Path path="M-8 -1 Q0 16 8 -1Z" color={ink} />
-          <Oval x={-4} y={4} width={8} height={3.5} color="#FFB4B6" />
+          {[-1, 1].map((side) => (
+            <Group key={side} transform={[{ scaleX: side }]}>
+              <Path
+                path={`M${16 - rx} -41 Q16 -${43 + ry} ${16 + rx} -41`}
+                style="stroke"
+                color={ink}
+                strokeWidth={3.4}
+                strokeCap="round"
+              />
+            </Group>
+          ))}
+          <Path
+            path={`M-${w + 4} -34 Q0 -31 ${w + 4} -34 C${w + 3} -16 -${w + 3} -16 -${w + 4} -34`}
+            color={ink}
+          />
+          <Oval x={-5} y={-26} width={10} height={5} color="#FF9CA9" />
         </Group>
-        <Path
-          path={identity.smile}
-          color={ink}
-          style="stroke"
-          strokeWidth={2.6}
-          strokeCap="round"
-          strokeJoin="round"
-        />
       </Group>
       <Group transform={accent}>
         <Path path={motifs[motif]} color={colors[motif]} />

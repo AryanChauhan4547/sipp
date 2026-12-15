@@ -16,9 +16,15 @@ export function weatherEffect(
   month: number,
   south: boolean,
 ) {
+  if ([56, 57].includes(code)) return 'Freezing drizzle';
+  if ([66, 67].includes(code)) return 'Freezing rain';
+  if (code === 77) return 'Snow grains';
+  if (code === 85 || code === 86) return 'Snow showers';
+  if (code === 80 || code === 81) return 'Showers';
+  if (code === 48) return 'Frost';
   if (code >= 95) return code === 96 || code === 99 ? 'Hail' : 'Thunderstorm';
   if ((code >= 71 && code <= 77) || code >= 85) return 'Snow';
-  if ([65, 67, 82].includes(code)) return 'Heavy rain';
+  if ([65, 82].includes(code)) return 'Heavy rain';
   if (code >= 61) return 'Rain';
   if (code >= 51) return 'Drizzle';
   if (code >= 45) return 'Fog';
@@ -55,17 +61,67 @@ export async function conditions(
 export function gardenSky(date: Date, seed: number) {
   const season = Math.floor(((date.getMonth() + 1) % 12) / 3);
   const skies = [
-    ['Snow', 'Winter', 'Fog', 'Clouds', 'Wind', 'Clear'],
-    ['Spring', 'Drizzle', 'Rain', 'Wind', 'Clear', 'Clouds'],
-    ['Summer', 'Clear', 'Clouds', 'Rain', 'Thunderstorm', 'Heavy rain'],
-    ['Autumn', 'Fog', 'Wind', 'Rain', 'Clouds', 'Clear'],
+    [
+      'Snow',
+      'Winter',
+      'Fog',
+      'Clouds',
+      'Wind',
+      'Clear',
+      'Snow grains',
+      'Snow showers',
+      'Frost',
+      'Freezing rain',
+      'Freezing drizzle',
+    ],
+    [
+      'Spring',
+      'Drizzle',
+      'Rain',
+      'Wind',
+      'Clear',
+      'Clouds',
+      'Dew',
+      'Mist',
+      'Sunbeams',
+      'Showers',
+      'Fog',
+    ],
+    [
+      'Summer',
+      'Clear',
+      'Clouds',
+      'Rain',
+      'Thunderstorm',
+      'Heavy rain',
+      'Dust',
+      'Sunbeams',
+      'Hail',
+      'Showers',
+      'Wind',
+    ],
+    [
+      'Autumn',
+      'Fog',
+      'Wind',
+      'Rain',
+      'Clouds',
+      'Clear',
+      'Dew',
+      'Mist',
+      'Frost',
+      'Showers',
+      'Dust',
+    ],
   ][season];
   const slot =
     (Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000) *
       6 +
     Math.floor(date.getHours() / 4);
-  const sky = skies[(((slot * 5 + seed) % 6) + 6) % 6];
-  return sky === 'Summer' && (date.getHours() < 7 || date.getHours() >= 19)
+  const sky =
+    skies[(((slot * 5 + seed) % skies.length) + skies.length) % skies.length];
+  return (sky === 'Summer' || sky === 'Sunbeams') &&
+    (date.getHours() < 7 || date.getHours() >= 19)
     ? 'Clear'
     : sky;
 }

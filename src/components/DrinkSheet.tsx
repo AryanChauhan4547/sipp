@@ -83,6 +83,14 @@ export function Boosts() {
   );
 }
 
+const portions: Record<DrinkType, number[]> = {
+  Water: [150, 200, 250, 500],
+  Milk: [150, 200, 250, 300],
+  Electrolytes: [200, 250, 300, 500],
+  Tea: [90, 125, 150, 170],
+  Coffee: [100, 150, 170, 200],
+  soft_drink: [200, 250, 330, 500],
+};
 export function DrinkSheet({
   custom,
   close,
@@ -100,7 +108,8 @@ export function DrinkSheet({
   const { width, fontScale } = useWindowDimensions();
   const compact = width < 370;
   const [drink, choose] = useState<DrinkType>('Water');
-  const ml = drinkVessels(drink, vessels)[0].ml;
+  const [portion, setPortion] = useState<number>();
+  const ml = portion ?? drinkVessels(drink, vessels)[0].ml;
   const catalog = DRINK_CATALOG[drink],
     warning = nutrition(drink, ml).sugarG > 30;
   return (
@@ -152,6 +161,7 @@ export function DrinkSheet({
                   active={on}
                   action={() => {
                     tick();
+                    if (!on) setPortion(undefined);
                     choose(type);
                   }}
                   style={{
@@ -215,6 +225,39 @@ export function DrinkSheet({
             </View>
           );
         })}
+      </View>
+      <View style={{ ...row, flexWrap: 'wrap', gap: 6 }}>
+        {portions[drink].map((size) => (
+          <View
+            key={size}
+            style={{ flex: 1, minWidth: fontScale > 1.2 ? 108 : 60 }}
+          >
+            <Choice
+              label={size + ' ml'}
+              action={() => {
+                tick();
+                setPortion(size);
+              }}
+              active={size === ml}
+              style={{
+                paddingHorizontal: 2,
+                minHeight: 44,
+                borderRadius: 15,
+                backgroundColor: size === ml ? t.accentSoft : t.surface,
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 13,
+                  fontWeight: size === ml ? '700' : '500',
+                  color: t.ink,
+                }}
+              >
+                {size} ml
+              </Text>
+            </Choice>
+          </View>
+        ))}
       </View>
       <Boosts />
       <Animated.View
