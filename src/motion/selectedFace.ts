@@ -7,7 +7,7 @@ const c = [
   2, 3, 4, 5, 6, 7, 8, 9, 10, 13, 14, 16, 17, 18, 19, 20, 23, 24, 26, 27, 29,
   31, 32, 33, 34, 35, 36, 37, 40, 44, 45, 48, 49, 50, 51, 52, 53, 54, 55, 56,
   58, 59, 60, 65, 66, 67, 69, 70, 75, 76, 78, 79, 81, 82, 85, 87, 93, 98, 99,
-  100, 102, 105, 108, 110, 111, 112, 113, 115, 117, 119, 120,
+  100, 102, 105, 108, 110, 111, 112, 115, 117, 119, 120,
 ];
 const numbers = (length: number) => Array.from({ length }, (_, i) => i + 1);
 export const selected = [
@@ -15,7 +15,7 @@ export const selected = [
     .filter((n) => n !== 13)
     .map((number) => ({ collection: 'N', number })),
   ...c.map((number) => ({ collection: 'C', number })),
-  ...numbers(10).map((number) => ({ collection: 'D', number })),
+  ...numbers(120).map((number) => ({ collection: 'D', number })),
 ];
 export function selectedFace(day: string, seed: number, start: string) {
   const ordinal =
