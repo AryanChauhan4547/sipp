@@ -118,9 +118,6 @@ function LogRow({
             >
               {log.amountMl.toLocaleString()} ml
             </Text>
-            <Text style={{ color: theme.inkMuted, fontSize: 12 }}>
-              Net {log.hydrationMl.toLocaleString()} ml
-            </Text>
           </View>
         </Animated.View>
       </GestureDetector>
@@ -227,7 +224,7 @@ export function AnalyticsScreen() {
       unit: 'mg',
       warn: totals.highCaffeine,
     },
-    { label: 'Sugar', value: totals.sugarG, unit: 'g', warn: totals.highSugar },
+    { label: 'Added sugar', value: totals.sugarG, unit: 'g', warn: totals.highSugar },
     { label: 'Protein', value: totals.proteinG, unit: 'g', warn: false },
     { label: 'Sodium', value: totals.sodiumMg, unit: 'mg', warn: false },
   ];
@@ -531,7 +528,7 @@ export function AnalyticsScreen() {
           }}
         >
           <Text style={{ fontSize: 13, fontWeight: '500' }}>
-            Net {effectiveMl.toLocaleString('en-US')} ml
+            Total {effectiveMl.toLocaleString('en-US')} ml
           </Text>
           {metrics
             .filter((m) => m.value > 0)
@@ -548,7 +545,7 @@ export function AnalyticsScreen() {
                   },
                 ]}
               >
-                {m.label} {displayAmount(m.value)} {m.unit}
+                {m.label} ~{displayAmount(m.value)} {m.unit}
               </Text>
             ))}
           <Pressable
@@ -584,7 +581,7 @@ export function AnalyticsScreen() {
           >
             {[
               ['Consumed', rawMl],
-              ['Net hydration', effectiveMl],
+              ['Fluid intake', effectiveMl],
             ].map(([label, value]) => (
               <View key={label} style={{ flex: 1, gap: 4 }}>
                 <Text style={{ color: theme.inkMuted, fontSize: 12 }}>

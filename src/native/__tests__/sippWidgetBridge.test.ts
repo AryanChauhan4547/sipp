@@ -59,7 +59,7 @@ it('acknowledges replayed taps without double counting hydration or water', () =
     'Electrolytes',
   ]);
   expect(last()).toMatchObject({
-    totalIntakeMl: 775,
+    totalIntakeMl: 750,
     pureWaterMl: 250,
     acknowledged: logs.map((l) => l.id),
   });

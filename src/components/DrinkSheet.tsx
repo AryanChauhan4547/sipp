@@ -7,7 +7,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { DRINK_CATALOG, drinks, matte } from '../theme/tokens';
 import { useSippTheme } from '../theme/colors';
-import { calculateHydration, type DrinkType } from '../store/hydrationMath';
+import type { DrinkType } from '../store/hydrationMath';
 import { highlight, nutrition } from '../store/nutrition';
 import { useHydrationStore } from '../store/hydrationStore';
 import { drinkVessels } from '../store/vessels';
@@ -83,6 +83,10 @@ export function Boosts() {
   );
 }
 
+const servingNotes: Record<DrinkType, string> = {
+  Water: 'Plain', Milk: 'Whole', Electrolytes: 'Sports drink',
+  Coffee: 'Black', Tea: 'Black', soft_drink: 'Regular cola',
+};
 const portions: Record<DrinkType, number[]> = {
   Water: [150, 200, 250, 500],
   Milk: [150, 200, 250, 300],
@@ -157,7 +161,7 @@ export function DrinkSheet({
                 }
               >
                 <Choice
-                  label={d.label + ' ' + d.factor.toFixed(1) + 'x'}
+                  label={d.label}
                   active={on}
                   action={() => {
                     tick();
@@ -197,7 +201,7 @@ export function DrinkSheet({
                         color: on ? matte.slate : t.inkMuted,
                       }}
                     >
-                      {d.factor.toFixed(1)}x
+                      {servingNotes[type]}
                     </Text>
                   </View>
                   <View
@@ -281,7 +285,7 @@ export function DrinkSheet({
             color: warning ? matte.action[1] : matte.slate,
           }}
         >
-          {ml} ml {catalog.label} · Net {calculateHydration(ml, drink)} ml
+          {ml} ml {catalog.label}
           {drink === 'soft_drink' && width / fontScale < 375 ? '\n' : ' · '}
           {highlight(drink, ml, true)}
         </Text>

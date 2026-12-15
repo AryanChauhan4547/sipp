@@ -9,7 +9,7 @@ export const MAX_BACKUP_BYTES = 16 * 1024 * 1024;
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const goal = z.int().positive().max(10000);
 const metric = z.number().nonnegative();
-const entry = z
+const fields = z
   .strictObject({
     id: z
       .string()
@@ -18,7 +18,6 @@ const entry = z
       .refine((id) => !!id.trim()),
     loggedAt: z.iso.datetime(),
     drinkType: z.enum(drinks),
-    // A low-factor drink can exceed the net goal in raw ml during a pour.
     amountMl: z.int().positive().max(20000),
     hydrationMl: z.int().nonnegative(),
     caffeineMg: metric,
@@ -26,8 +25,8 @@ const entry = z
     proteinG: metric,
     sodiumMg: metric,
     kcal: metric,
-  })
-  .refine((l) => {
+  });
+const entry = fields.refine((l) => {
     const expected = nutrition(l.drinkType, l.amountMl);
     return (
       l.hydrationMl === calculateHydration(l.amountMl, l.drinkType) &&
@@ -43,7 +42,7 @@ const entry = z
 const schema = z
   .strictObject({
     format: z.literal('sipp-hydration'),
-    version: z.literal(1),
+    version: z.literal(2),
     exportedAt: z.iso.datetime(),
     dayKey: z.iso.date(),
     logs: z
@@ -94,7 +93,7 @@ export function makeBackup(s: HydrationState, now = new Date()) {
     today = s.dayKey === dayKey;
   const data: HydrationBackup = {
     format: 'sipp-hydration',
-    version: 1,
+    version: 2,
     exportedAt: now.toISOString(),
     dayKey,
     logs: s.logs.map(({ id, loggedAt, drinkType, amountMl, hydrationMl }) => ({
@@ -136,7 +135,17 @@ export function makeBackup(s: HydrationState, now = new Date()) {
 }
 
 export function parseBackup(json: string): HydrationBackup {
-  return schema.parse(JSON.parse(json));
+  const input = JSON.parse(json);
+  if (input?.version === 1 && Array.isArray(input.logs)) {
+    // v1's derived fields are obsolete. Validate the original records first.
+    input.logs = z.array(fields).parse(input.logs).map(log => ({
+      ...log,
+      hydrationMl: log.amountMl,
+      ...nutrition(log.drinkType, log.amountMl),
+    }));
+    input.version = 2;
+  }
+  return schema.parse(input);
 }
 
 // Produce one store update, so subscribers never see a partially restored day.

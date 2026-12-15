@@ -55,7 +55,7 @@ test('waits for a complete file before sharing and removes it even on failure', 
   );
   expect(JSON.parse(mockWrite.mock.calls[0][0])).toMatchObject({
     format: 'sipp-hydration',
-    version: 1,
+    version: 2,
   });
   expect(mockRemove).toHaveBeenCalledTimes(1);
   mockWrite.mockRejectedValueOnce(new Error('Full'));

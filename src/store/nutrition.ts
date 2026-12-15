@@ -1,6 +1,7 @@
 import type { DrinkType, HydrationLog } from './hydrationMath';
 import { DRINK_CATALOG } from '../theme/tokens';
 
+// sugarG measures added sugar, excluding naturally occurring lactose.
 const nutrients = [
   'caffeineMg',
   'sugarG',
@@ -23,7 +24,7 @@ export function nutrition(type: DrinkType, rawMl: number): Nutrition {
 
 export function dailyNutrition(mix: readonly Nutrition[]) {
   const totals = nutrition('Water', 0);
-  // Integer ml and whole per-serving values need at most three fractional digits.
+  // Round only after aggregation.
   for (const key of nutrients)
     totals[key] =
       Math.round(mix.reduce((sum, m) => sum + m[key], 0) * 1000) / 1000;
@@ -44,18 +45,18 @@ export function highlight(type: DrinkType, ml: number, preview = false) {
       return DRINK_CATALOG.Water.tag;
     case 'soft_drink':
       return (
-        (n.sugarG > 30 ? 'High Sugar ' : 'Sugar ') +
+        (n.sugarG > 30 ? 'High sugar ~' : 'Added sugar ~') +
         displayAmount(n.sugarG) +
         ' g' +
-        (preview ? ' · ' + displayAmount(n.kcal) + ' kcal' : '')
+        (preview ? ' · ~' + displayAmount(n.kcal) + ' kcal' : '')
       );
     case 'Milk':
-      return 'Protein ' + displayAmount(n.proteinG) + ' g';
+      return 'Protein ~' + displayAmount(n.proteinG) + ' g' + (preview ? ' · ~' + displayAmount(n.kcal) + ' kcal' : '');
     case 'Electrolytes':
-      return 'Sodium ' + displayAmount(n.sodiumMg) + ' mg';
+      return 'Sodium ~' + displayAmount(n.sodiumMg) + ' mg';
     case 'Tea':
     case 'Coffee':
-      return 'Caffeine ' + displayAmount(n.caffeineMg) + ' mg';
+      return 'Caffeine ~' + displayAmount(n.caffeineMg) + ' mg';
   }
 }
 

@@ -3,7 +3,6 @@ package com.sipp.hydration.widget
 import android.content.Context
 import java.text.SimpleDateFormat
 import java.util.*
-import kotlin.math.roundToInt
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -86,8 +85,7 @@ internal class SippWidgetStorage(context: Context) {
                 val amount = if (value == "ring") (if (s.doubleSip) 500 else 250)
                     else value.removePrefix("hero").toIntOrNull() ?: return false
                 if (amount !in listOf(150, 200, 250, 350, 500, 750)) return false
-                val factor = when (drink) { "electrolytes" -> 1.2; "tea" -> 0.9; else -> 1.0 }
-                val total = s.total + (amount * factor).roundToInt()
+                val total = s.total + amount
                 val logs = JSONArray(prefs.getString("pendingWidgetLogs", "[]") ?: "[]")
                 logs.put(JSONObject().put("id", "widget-" + UUID.randomUUID()).put("amountMl", amount)
                     .put("drinkType", drink).put("timestamp", now))

@@ -41,14 +41,14 @@ function example() {
           drinkType: 'soft_drink',
           loggedAt: now.toISOString(),
           amountMl: 330,
-          hydrationMl: 231,
+          hydrationMl: 330,
         },
         {
           id: 'b',
           drinkType: 'Tea',
           loggedAt: now.toISOString(),
           amountMl: 250,
-          hydrationMl: 225,
+          hydrationMl: 250,
         },
       ],
     },
@@ -61,11 +61,11 @@ test('round-trips Sipp data with nutrients in a dated file and preserves store m
   expect(filename).toBe('sipp-backup-2026-12-13.json');
   const data = parseBackup(json);
   expect(data.logs[0]).toMatchObject({
-    sugarG: 35.64,
-    caffeineMg: 33,
-    kcal: 138.6,
+    sugarG: 34.98,
+    caffeineMg: 29.04,
+    kcal: 145.2,
   });
-  expect(data.logs[1].caffeineMg).toBe(45);
+  expect(data.logs[1].caffeineMg).toBe(51);
   const before = store.getState();
   expect(store.getState()).toBe(before);
   const changed = jest.fn();
@@ -73,7 +73,7 @@ test('round-trips Sipp data with nutrients in a dated file and preserves store m
   try {
     store.setState(restoredState(data, now));
     expect(changed).toHaveBeenCalledTimes(1);
-    expect(store.getState().getTodayIntake(now)).toBe(456);
+    expect(store.getState().getTodayIntake(now)).toBe(580);
     expect(store.getState().getTodayIntake).toBe(before.getTodayIntake);
     expect(makeBackup(store.getState(), now).json).toBe(json);
   } finally {
@@ -121,4 +121,13 @@ test('rejects malformed, incompatible or inconsistent data before any state muta
     expect(() => parseBackup(JSON.stringify({ ...data, ...bad }))).toThrow();
   expect(() => parseBackup('{')).toThrow();
   expect(store.getState()).toBe(before);
+});
+
+test('imports historical v1 portions without carrying over weighted ml', () => {
+  const data = JSON.parse(example().json);
+  data.version = 1;
+  Object.assign(data.logs[0], { hydrationMl: 231, sugarG: 35.64, caffeineMg: 33 });
+  expect(parseBackup(JSON.stringify(data)).logs[0]).toMatchObject({
+    amountMl: 330, hydrationMl: 330, sugarG: 34.98, caffeineMg: 29.04,
+  });
 });

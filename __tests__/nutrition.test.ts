@@ -20,15 +20,15 @@ function entry(drinkType: DrinkType, amountMl: number) {
 }
 test('soft drink uses raw serving size in logs, preview and CSV', () => {
   const soda = entry('soft_drink', 330);
-  expect(soda.hydrationMl).toBe(231);
-  expect(caffeine(soda)).toBe(33);
+  expect(soda.hydrationMl).toBe(330);
+  expect(caffeine(soda)).toBe(29.04);
   expect(highlight(soda.drinkType, 330, true)).toBe(
-    'High Sugar 36 g · 139 kcal',
+    'High sugar ~35 g · ~145 kcal',
   );
   expect(hydrationCsv([soda])).toBe(
     'loggedAt,drinkType,rawMl,effectiveMl,caffeineMg,sugarG,proteinG,sodiumMg,kcal\r\n' +
       soda.loggedAt +
-      ',soft_drink,330,231,33,35.64,0,19.8,138.6',
+      ',soft_drink,330,330,29.04,34.98,0,28.05,145.2',
   );
 });
 test('mix combines servings by drink on the selected day without rounding each log', () => {
@@ -44,19 +44,19 @@ test('mix combines servings by drink on the selected day without rounding each l
   const day = getDailyDrinkBreakdown(logs, '2026-01-01');
   expect(day).toMatchObject({
     rawMl: 1330,
-    caffeineMg: 108,
-    sugarG: 37.64,
+    caffeineMg: 110.04,
+    sugarG: 42.23,
     proteinG: 4,
-    sodiumMg: 219.8,
-    kcal: 228.6,
+    sodiumMg: 115.8,
+    kcal: 256.35,
     highSugar: true,
     highCaffeine: false,
   });
   expect(day.mix.find((m) => m.type === 'soft_drink')).toMatchObject({
-    net: 231,
+    net: 330,
     ml: 330,
-    sugarG: 35.64,
-    caffeineMg: 33,
+    sugarG: 34.98,
+    caffeineMg: 29.04,
   });
   expect(getDailyDrinkBreakdown(logs, '2026-01-02')).toMatchObject({
     rawMl: 0,
@@ -66,12 +66,7 @@ test('mix combines servings by drink on the selected day without rounding each l
   });
 });
 test('thresholds are strict and evaluated before display rounding', () => {
-  const exact = [
-    nutrition('soft_drink', 250),
-    nutrition('Electrolytes', 187.5),
-    nutrition('Coffee', 700),
-    nutrition('Tea', 50),
-  ];
+  const exact = [{ ...nutrition('Water', 250), sugarG: 30, caffeineMg: 300 }];
   expect(dailyNutrition(exact)).toMatchObject({
     sugarG: 30,
     caffeineMg: 300,

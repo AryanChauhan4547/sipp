@@ -49,7 +49,7 @@ export function permissionLabel(
   return on === null ? 'Unavailable' : on ? allowed : off;
 }
 
-// Show consumed volume on both screens. Reserve goal completion for net hydration.
+// Avoid rounding up to 100% before the last ml.
 export function completion(raw: number, net: number, goal: number) {
   'worklet';
   return net >= goal ? 100 : Math.min(99, Math.round((raw * 100) / goal));

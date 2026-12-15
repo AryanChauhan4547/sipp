@@ -282,6 +282,8 @@ export const useHydrationStore = create<HydrationState>()(
         return {
           ...current,
           ...saved,
+          // Older installs stored weighted volumes. Preserve the measured serving.
+          logs: saved?.logs?.map(log => ({ ...log, hydrationMl: log.amountMl })) ?? current.logs,
           baseGoal: saved?.baseGoal ?? saved?.dailyGoalMl ?? 3000,
           onboardingCompleted:
             saved?.onboardingCompleted ?? Boolean(saved?.logs?.length),

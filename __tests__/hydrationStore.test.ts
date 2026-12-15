@@ -39,7 +39,7 @@ describe('hydration store', () => {
     });
   });
 
-  it('adds timestamped, multiplier-adjusted logs and supports undo and delete', () => {
+  it('adds timestamped, volume-based logs and supports undo and delete', () => {
     const timestamp = new Date(2026, 11, 12, 9, 30);
     const id = useHydrationStore.getState().addDrink('Milk', 250, timestamp);
     const saved = useHydrationStore.getState().logs[0];
@@ -47,10 +47,10 @@ describe('hydration store', () => {
       id,
       drinkType: 'Milk',
       amountMl: 250,
-      hydrationMl: 275,
+      hydrationMl: 250,
       loggedAt: timestamp.toISOString(),
     });
-    expect(useHydrationStore.getState().getTodayIntake(timestamp)).toBe(275);
+    expect(useHydrationStore.getState().getTodayIntake(timestamp)).toBe(250);
     expect(useHydrationStore.getState().undoLastLog()).toEqual(saved);
     expect(useHydrationStore.getState().logs).toHaveLength(0);
 
@@ -73,7 +73,7 @@ describe('hydration store', () => {
     useHydrationStore.getState().importDrink(imported);
 
     expect(useHydrationStore.getState().logs).toEqual([
-      { ...imported, hydrationMl: 275 },
+      { ...imported, hydrationMl: 250 },
     ]);
   });
 

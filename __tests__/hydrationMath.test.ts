@@ -21,13 +21,13 @@ function log(id: string, amount: number, date: Date): HydrationLog {
 }
 
 describe('hydration math', () => {
-  it('applies each drink hydration multiplier and rounds to whole millilitres', () => {
+  it('counts each drink by volume', () => {
     expect(calculateHydration(250, 'Water')).toBe(250);
-    expect(calculateHydration(250, 'Milk')).toBe(275);
-    expect(calculateHydration(250, 'Electrolytes')).toBe(300);
-    expect(calculateHydration(250, 'Tea')).toBe(225);
-    expect(calculateHydration(250, 'Coffee')).toBe(200);
-    expect(calculateHydration(101, 'Tea')).toBe(91);
+    expect(calculateHydration(250, 'Milk')).toBe(250);
+    expect(calculateHydration(250, 'Electrolytes')).toBe(250);
+    expect(calculateHydration(250, 'Tea')).toBe(250);
+    expect(calculateHydration(250, 'Coffee')).toBe(250);
+    expect(calculateHydration(101, 'Tea')).toBe(101);
   });
 
   it('rejects non-positive or non-finite drink amounts', () => {
