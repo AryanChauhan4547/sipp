@@ -2,8 +2,8 @@ import {
   SoundPressable as Pressable,
   useSelectionSound,
 } from '../components/SoundPressable';
-import { DrinkIcon } from '../components/CatalogIcons';
-import { highlight, nutrition, displayAmount } from '../store/nutrition';
+import { DrinkLogs } from '../components/DrinkLogs';
+import { displayAmount } from '../store/nutrition';
 import { useSippTheme } from '../theme/colors';
 import { send } from '../services/export';
 import { useRef, useMemo, useState, useEffect } from 'react';
@@ -14,11 +14,8 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSpring,
-  withTiming,
   useDerivedValue,
   withDelay,
-  LinearTransition,
-  FadeOut,
 } from 'react-native-reanimated';
 import { GlassCard } from '../components/GlassCard';
 
@@ -44,90 +41,6 @@ import { DRINK_CATALOG, matte } from '../theme/tokens';
 import { completion, getDrinkBreakdowns, type Mix } from '../store/summary';
 import { springs } from '../motion/springs';
 
-function LogRow({
-  log,
-  onDelete,
-}: {
-  log: HydrationLog;
-  onDelete: () => void;
-}) {
-  const theme = useSippTheme();
-  const drink = DRINK_CATALOG[log.drinkType],
-    n = nutrition(log.drinkType, log.amountMl);
-  const warn = n.sugarG > 30 || n.caffeineMg > 300;
-  const x = useSharedValue(0);
-  const gesture = Gesture.Pan()
-    .activeOffsetX([-15, 15])
-    .onUpdate((event) => {
-      x.value = Math.max(-135, Math.min(0, event.translationX));
-    })
-    .onEnd(() => {
-      if (x.value < -76) {
-        x.value = withTiming(-420, { duration: 180 });
-        runOnJS(onDelete)();
-      } else x.value = withSpring(0, springs.snappy);
-    });
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: x.value }],
-  }));
-  return (
-    <View style={styles.logClip}>
-      <View style={styles.deleteUnderlay}>
-        <Text style={styles.deleteText}>Delete</Text>
-      </View>
-      <GestureDetector gesture={gesture}>
-        <Animated.View
-          style={[
-            styles.logRow,
-            { backgroundColor: theme.surface, borderColor: theme.line },
-            animatedStyle,
-          ]}
-        >
-          <DrinkIcon type={log.drinkType} size={32} />
-          <View style={styles.logInfo}>
-            <Text style={{ fontSize: 16, fontWeight: '700' }}>
-              {drink.label}
-            </Text>
-            <Text
-              style={{
-                fontSize: 12,
-                color: theme.inkMuted,
-                fontVariant: ['tabular-nums'],
-              }}
-            >
-              {new Date(log.loggedAt).toLocaleTimeString([], {
-                hour: 'numeric',
-                minute: '2-digit',
-              })}
-            </Text>
-            <Text
-              style={[
-                styles.metric,
-                {
-                  backgroundColor: warn ? matte.action[0] : drink.badge,
-                  color: warn ? matte.action[1] : matte.slate,
-                },
-              ]}
-            >
-              {highlight(log.drinkType, log.amountMl)}
-            </Text>
-          </View>
-          <View style={{ alignItems: 'flex-end', gap: 5 }}>
-            <Text
-              style={{
-                fontWeight: '700',
-                fontSize: 16,
-                fontVariant: ['tabular-nums'],
-              }}
-            >
-              {log.amountMl.toLocaleString()} ml
-            </Text>
-          </View>
-        </Animated.View>
-      </GestureDetector>
-    </View>
-  );
-}
 function Bar({
   mix,
   x,
@@ -592,88 +505,24 @@ export function AnalyticsScreen() {
           }
           close={() => setShow(false)}
         >
-          <View
-            style={{
-              flexDirection: 'row',
-              backgroundColor: theme.accentSoft,
-              padding: 14,
-              borderRadius: 16,
-              gap: 10,
+          <DrinkLogs
+            key={date}
+            rows={rows}
+            mix={mix}
+            rawMl={rawMl}
+            effectiveMl={effectiveMl}
+            target={target}
+            onDelete={(id) => {
+              state.deleteLog(id);
+              feedback();
             }}
-          >
-            {[
-              ['Consumed', rawMl],
-              ['Fluid intake', effectiveMl],
-            ].map(([label, value]) => (
-              <View key={label} style={{ flex: 1, gap: 4 }}>
-                <Text style={{ color: theme.inkMuted, fontSize: 12 }}>
-                  {label}
-                </Text>
-                <Text style={{ fontSize: 18, fontWeight: '700' }}>
-                  {value.toLocaleString()} ml
-                </Text>
-              </View>
-            ))}
-          </View>
-          {!rows.length && <Text>No drinks logged on this date.</Text>}
-          {!!rows.length && (
-            <View
-              style={{
-                borderColor: theme.line,
-                borderWidth: 1,
-                borderRadius: 15,
-                overflow: 'hidden',
-              }}
-            >
-              {rows
-                .slice()
-                .sort((a, b) => Date.parse(b.loggedAt) - Date.parse(a.loggedAt))
-                .map((l) => (
-                  <Animated.View
-                    key={l.id}
-                    layout={LinearTransition.duration(190)}
-                    exiting={FadeOut}
-                  >
-                    <LogRow
-                      log={l}
-                      onDelete={() => {
-                        state.deleteLog(l.id);
-                        feedback();
-                      }}
-                    />
-                  </Animated.View>
-                ))}
-            </View>
-          )}
-          <Text style={{ color: theme.inkMuted, fontSize: 13 }}>
-            {rows.length > 0 &&
-              rows.length +
-                ' ' +
-                (rows.length === 1 ? 'entry' : 'entries') +
-                ' · Swipe left to delete'}
-          </Text>
+          />
         </Sheet>
       )}
     </ScrollView>
   );
 }
 const styles = StyleSheet.create({
-  logClip: { overflow: 'hidden' },
-  deleteUnderlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: '#D85252',
-    justifyContent: 'center',
-    alignItems: 'flex-end',
-    paddingRight: 18,
-  },
-  deleteText: { color: '#fff', fontWeight: '700', fontSize: 12 },
-  logRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  logInfo: { flex: 1, marginLeft: 12, gap: 5 },
   metric: {
     fontSize: 12,
     borderRadius: 13,
