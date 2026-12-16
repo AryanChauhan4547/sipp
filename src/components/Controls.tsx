@@ -1,3 +1,4 @@
+import { useSelectionSound } from './SoundPressable';
 import { type ReactNode } from 'react';
 import {
   Pressable,
@@ -53,6 +54,7 @@ export function Choice({
   style?: StyleProp<ViewStyle>;
   label?: string;
 }) {
+  const select = useSelectionSound();
   const theme = useSippTheme();
   const base = StyleSheet.flatten(style);
   const fill =
@@ -70,7 +72,10 @@ export function Choice({
       accessibilityRole="button"
       accessibilityState={{ selected: active }}
       accessibilityLabel={label}
-      onPress={action}
+      onPress={() => {
+        action();
+        select();
+      }}
     >
       <Animated.View style={[styles.choice, style, motion]}>
         {children}

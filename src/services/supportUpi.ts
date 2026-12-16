@@ -11,20 +11,24 @@ export const payApps = [
   { name: 'PhonePe', scheme: 'phonepe://pay', package: 'com.phonepe.app' },
   { name: 'Paytm', scheme: 'paytmmp://pay', package: 'net.one97.paytm' },
 ] as const;
-export type PayApp = (typeof payApps)[number];
 
-export async function openSupportUpi(app: PayApp): Promise<void> {
+export async function openSupportUpi(webIndex = 0): Promise<void> {
   const query =
     'pa=' + encodeURIComponent(SUPPORT_UPI) + '&pn=Aryan%20Chauhan&cu=INR';
   if (Platform.OS === 'android') {
     const bridge = requireNativeModule<{
       openPayment: (pkg: string, query: string) => boolean;
     }>('SippWidget');
-    if (!bridge.openPayment(app.package, query)) throw Error('App unavailable');
-    return;
+    for (const app of payApps) {
+      if (bridge.openPayment(app.package, query)) return;
+    }
+    throw Error('App unavailable');
   }
-  const url = app.scheme + '?' + query;
   if (Platform.OS === 'web') {
+    const app = payApps[webIndex];
+    if (!app || !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent))
+      throw Error('App unavailable');
+    const url = app.scheme + '?' + query;
     window.location.assign(
       /Android/i.test(navigator.userAgent)
         ? 'intent://pay?' +
@@ -36,6 +40,16 @@ export async function openSupportUpi(app: PayApp): Promise<void> {
     );
     return;
   }
-  if (!(await Linking.canOpenURL(url))) throw Error('App unavailable');
-  await Linking.openURL(url);
+  for (const app of payApps) {
+    const url = app.scheme + '?' + query;
+    try {
+      if (await Linking.canOpenURL(url)) {
+        await Linking.openURL(url);
+        return;
+      }
+    } catch {
+      // A registered handler may disappear between lookup and launch.
+    }
+  }
+  throw Error('App unavailable');
 }

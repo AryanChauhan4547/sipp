@@ -3,6 +3,9 @@ import { useCallback } from 'react';
 import { useHydrationStore } from '../store/hydrationStore';
 
 const sounds = {
+  select: require('../../assets/select.wav'),
+  open: require('../../assets/open.wav'),
+  dial: require('../../assets/dial.wav'),
   tab: require('../../assets/tab.wav'),
   pip: require('../../assets/pip.wav'),
   pot: require('../../assets/pot.wav'),

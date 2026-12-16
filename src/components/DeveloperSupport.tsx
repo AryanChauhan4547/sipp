@@ -1,11 +1,12 @@
+import { SoundPressable as Pressable } from '../components/SoundPressable';
 import { useState, useEffect } from 'react';
-import { View, Pressable } from 'react-native';
+import { Platform, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { Icon, Sheet, Text, row } from './Matte';
 import { useSippTheme } from '../theme/colors';
 import { tick } from '../motion/feedback';
-import { openSupportUpi, payApps, type PayApp } from '../services/supportUpi';
+import { openSupportUpi, payApps } from '../services/supportUpi';
 import { SUPPORT_UPI } from '../config/links';
 
 export function DeveloperSupport() {
@@ -64,13 +65,15 @@ function SupportSheet({ close }: { close: () => void }) {
   const t = useSippTheme();
   const [opening, setOpening] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
-  async function pay(app: PayApp) {
+  const [next, setNext] = useState(0);
+  async function pay() {
     if (opening) return;
     setOpening(true);
     setUnavailable(false);
     tick();
     try {
-      await openSupportUpi(app);
+      await openSupportUpi(next);
+      if (Platform.OS === 'web') setNext((next + 1) % payApps.length);
     } catch {
       setUnavailable(true);
     } finally {
@@ -118,28 +121,31 @@ function SupportSheet({ close }: { close: () => void }) {
           {SUPPORT_UPI}
         </Text>
         <View style={{ width: '100%', gap: 7 }}>
-          {payApps.map((app) => (
-            <Pressable
-              key={app.name}
-              accessibilityRole="link"
-              accessibilityLabel={'Pay with ' + app.name}
-              disabled={opening}
-              onPress={() => void pay(app)}
-              style={({ pressed }) => ({
-                ...row,
-                justifyContent: 'space-between',
-                backgroundColor: t.surface,
-                borderRadius: 14,
-                padding: 14,
-                opacity: pressed ? 0.7 : 1,
-              })}
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel="Pay via UPI"
+            disabled={opening}
+            onPress={() => void pay()}
+            style={({ pressed }) => ({
+              ...row,
+              justifyContent: 'space-between',
+              backgroundColor: t.surface,
+              borderRadius: 14,
+              padding: 14,
+              opacity: pressed ? 0.7 : 1,
+            })}
+          >
+            <Text style={{ color: t.ink, fontWeight: '600' }}>Pay via UPI</Text>
+            <Icon name="chevron" color={t.accent} size={17} />
+          </Pressable>
+          {Platform.OS === 'web' && !unavailable && (
+            <Text
+              style={{ textAlign: 'center', fontSize: 13, color: t.inkMuted }}
             >
-              <Text style={{ color: t.ink, fontWeight: '600' }}>
-                {app.name}
-              </Text>
-              <Icon name="chevron" color={t.accent} size={17} />
-            </Pressable>
-          ))}
+              Opens {payApps[next].name}. If it doesn’t open, tap again to try{' '}
+              {payApps[(next + 1) % payApps.length].name}.
+            </Text>
+          )}
         </View>
       </Animated.View>
       <Text

@@ -10,6 +10,7 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 import { springs } from '../motion/springs';
+import { useCue } from '../motion/useCue';
 import { tick } from '../motion/feedback';
 
 function NumberCell({
@@ -61,6 +62,11 @@ export function VolumeDialer({
   initial: number;
   onSelect: (n: number) => void;
 }) {
+  const dial = useCue('dial');
+  function feedback() {
+    tick();
+    dial();
+  }
   const pos = useSharedValue(initial),
     start = useSharedValue(initial),
     cell = (width - 80) / 3;
@@ -73,7 +79,7 @@ export function VolumeDialer({
   useAnimatedReaction(
     () => Math.round(pos.value),
     (v, p) => {
-      if (p !== null && p !== v) runOnJS(tick)();
+      if (p !== null && p !== v) runOnJS(feedback)();
     },
   );
   const pan = Gesture.Pan()
@@ -111,7 +117,15 @@ export function VolumeDialer({
     <View>
       <View style={row}>
         {arrow(-1)}
-        <GestureDetector gesture={pan}>
+        <GestureDetector
+          gesture={Gesture.Race(
+            pan,
+            Gesture.Tap().onEnd((e, success) => {
+              if (success)
+                snap(Math.round(pos.value) + Math.floor(e.x / cell) - 1);
+            }),
+          )}
+        >
           <View
             style={{
               flex: 1,

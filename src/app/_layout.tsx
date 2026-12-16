@@ -1,3 +1,4 @@
+import { SoundProvider } from '../components/SoundPressable';
 import { useCue } from '../motion/useCue';
 import { WebReminder } from '../components/WebReminder';
 import { tick } from '../motion/feedback';
@@ -95,94 +96,104 @@ export default function RootLayout() {
     };
   }, []);
   return (
-    <GestureHandlerRootView
-      style={{ flex: 1, backgroundColor: theme.background }}
-    >
-      <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
+    <SoundProvider>
+      <GestureHandlerRootView
+        style={{ flex: 1, backgroundColor: theme.background }}
+      >
+        <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
 
-      <Animated.View entering={FadeIn.duration(400)} style={{ flex: 1 }}>
-        <Tabs
-          screenListeners={({ navigation }) => ({
-            tabPress: () => {
-              if (!navigation.isFocused()) {
-                tabSound();
-                if (!reduced) tick();
-              }
-            },
-          })}
-          screenOptions={{
-            headerShown: false,
-            sceneStyle: { backgroundColor: theme.background },
-            animation: reduced ? 'none' : 'shift',
-            tabBarBackground: renderIndicator,
-            transitionSpec: {
-              animation: 'timing',
-              config: { duration: reduced ? 0 : 245 },
-            },
-            tabBarActiveTintColor: theme.accent,
-            tabBarInactiveTintColor: theme.inkFaint,
-            tabBarHideOnKeyboard: true,
-            tabBarShowLabel: false,
-            tabBarStyle: {
-              backgroundColor: theme.surface,
-              borderTopColor: theme.line,
-              borderTopWidth: 1,
-              height: Math.max(64, 48 + bottom),
-              paddingTop: 5,
-              paddingBottom: Math.max(12, bottom),
-            },
-            tabBarLabelStyle: { fontSize: 10, fontWeight: '600' },
-          }}
-        >
-          <Tabs.Screen
-            name="index"
-            options={{
-              title: 'Today',
-              tabBarIcon: ({ color, focused }) => (
-                <TabGlyph name="drop" focused={focused} color={String(color)} />
-              ),
+        <Animated.View entering={FadeIn.duration(400)} style={{ flex: 1 }}>
+          <Tabs
+            screenListeners={({ navigation }) => ({
+              tabPress: () => {
+                if (!navigation.isFocused()) {
+                  tabSound();
+                  if (!reduced) tick();
+                }
+              },
+            })}
+            screenOptions={{
+              headerShown: false,
+              sceneStyle: { backgroundColor: theme.background },
+              animation: reduced ? 'none' : 'shift',
+              tabBarBackground: renderIndicator,
+              transitionSpec: {
+                animation: 'timing',
+                config: { duration: reduced ? 0 : 245 },
+              },
+              tabBarActiveTintColor: theme.accent,
+              tabBarInactiveTintColor: theme.inkFaint,
+              tabBarHideOnKeyboard: true,
+              tabBarShowLabel: false,
+              tabBarStyle: {
+                backgroundColor: theme.surface,
+                borderTopColor: theme.line,
+                borderTopWidth: 1,
+                height: Math.max(64, 48 + bottom),
+                paddingTop: 5,
+                paddingBottom: Math.max(12, bottom),
+              },
+              tabBarLabelStyle: { fontSize: 10, fontWeight: '600' },
             }}
-          />
-          <Tabs.Screen
-            name="garden"
-            options={{
-              title: 'Garden',
-              tabBarIcon: ({ color, focused }) => (
-                <TabGlyph
-                  name="sprout"
-                  focused={focused}
-                  color={String(color)}
-                />
-              ),
-            }}
-          />
-          <Tabs.Screen
-            name="analytics"
-            options={{
-              title: 'Insights',
-              tabBarIcon: ({ color, focused }) => (
-                <TabGlyph
-                  name="clock"
-                  focused={focused}
-                  color={String(color)}
-                />
-              ),
-            }}
-          />
-          <Tabs.Screen
-            name="settings"
-            options={{
-              title: 'Settings',
-              tabBarIcon: ({ color, focused }) => (
-                <TabGlyph name="gear" focused={focused} color={String(color)} />
-              ),
-            }}
-          />
-          <Tabs.Screen name="widget-log" options={{ href: null }} />
-        </Tabs>
-      </Animated.View>
-      <WebReminder />
-    </GestureHandlerRootView>
+          >
+            <Tabs.Screen
+              name="index"
+              options={{
+                title: 'Today',
+                tabBarIcon: ({ color, focused }) => (
+                  <TabGlyph
+                    name="drop"
+                    focused={focused}
+                    color={String(color)}
+                  />
+                ),
+              }}
+            />
+            <Tabs.Screen
+              name="garden"
+              options={{
+                title: 'Garden',
+                tabBarIcon: ({ color, focused }) => (
+                  <TabGlyph
+                    name="sprout"
+                    focused={focused}
+                    color={String(color)}
+                  />
+                ),
+              }}
+            />
+            <Tabs.Screen
+              name="analytics"
+              options={{
+                title: 'Insights',
+                tabBarIcon: ({ color, focused }) => (
+                  <TabGlyph
+                    name="clock"
+                    focused={focused}
+                    color={String(color)}
+                  />
+                ),
+              }}
+            />
+            <Tabs.Screen
+              name="settings"
+              options={{
+                title: 'Settings',
+                tabBarIcon: ({ color, focused }) => (
+                  <TabGlyph
+                    name="gear"
+                    focused={focused}
+                    color={String(color)}
+                  />
+                ),
+              }}
+            />
+            <Tabs.Screen name="widget-log" options={{ href: null }} />
+          </Tabs>
+        </Animated.View>
+        <WebReminder />
+      </GestureHandlerRootView>
+    </SoundProvider>
   );
 }
 function TabGlyph({

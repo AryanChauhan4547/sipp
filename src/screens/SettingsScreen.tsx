@@ -1,3 +1,4 @@
+import { SoundPressable as Pressable } from '../components/SoundPressable';
 import {
   disablePush,
   enablePush,
@@ -29,7 +30,6 @@ import {
   AppState,
   Linking,
   Platform,
-  Pressable,
   ScrollView,
   TextInput,
   View,
@@ -731,7 +731,7 @@ export function SettingsScreen() {
         )}
         <Item
           title="App sounds"
-          hint="Water, Pip, garden and tabs"
+          hint="Water, Pip, garden, tabs and controls"
           icon="sound"
           last
           checked={state.soundEnabled}

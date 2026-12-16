@@ -1,9 +1,13 @@
+import {
+  SoundPressable as Pressable,
+  useSelectionSound,
+} from '../components/SoundPressable';
 import { DrinkIcon } from '../components/CatalogIcons';
 import { highlight, nutrition, displayAmount } from '../store/nutrition';
 import { useSippTheme } from '../theme/colors';
 import { send } from '../services/export';
 import { useRef, useMemo, useState, useEffect } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   runOnJS,
@@ -224,7 +228,12 @@ export function AnalyticsScreen() {
       unit: 'mg',
       warn: totals.highCaffeine,
     },
-    { label: 'Added sugar', value: totals.sugarG, unit: 'g', warn: totals.highSugar },
+    {
+      label: 'Added sugar',
+      value: totals.sugarG,
+      unit: 'g',
+      warn: totals.highSugar,
+    },
     { label: 'Protein', value: totals.proteinG, unit: 'g', warn: false },
     { label: 'Sodium', value: totals.sodiumMg, unit: 'mg', warn: false },
   ];
@@ -238,6 +247,11 @@ export function AnalyticsScreen() {
     hits = days.filter(
       (d) => d.intakeMl >= (state.goals[d.date] ?? state.baseGoal),
     ).length;
+  const feedback = useSelectionSound();
+  const chooseDate = (key: string) => {
+    select(key);
+    feedback();
+  };
   const cursor = useSharedValue(-1);
   const highlight = useDerivedValue(() => cursor.value * cell);
   const gesture = Gesture.Pan()
@@ -248,8 +262,9 @@ export function AnalyticsScreen() {
     .onUpdate((e) => {
       cursor.value = Math.min(period - 1, Math.max(0, Math.floor(e.x / cell)));
     })
-    .onFinalize(() => {
-      if (cursor.value >= 0) runOnJS(select)(days[cursor.value].date);
+    .onFinalize((_, success) => {
+      if (success && cursor.value >= 0)
+        runOnJS(chooseDate)(days[cursor.value].date);
       cursor.value = -1;
     });
   const thumb = useAnimatedStyle(() => ({
@@ -612,7 +627,13 @@ export function AnalyticsScreen() {
                     layout={LinearTransition.duration(190)}
                     exiting={FadeOut}
                   >
-                    <LogRow log={l} onDelete={() => state.deleteLog(l.id)} />
+                    <LogRow
+                      log={l}
+                      onDelete={() => {
+                        state.deleteLog(l.id);
+                        feedback();
+                      }}
+                    />
                   </Animated.View>
                 ))}
             </View>

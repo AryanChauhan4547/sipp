@@ -710,25 +710,16 @@ function draw(ms) {
   const proud=level===4 && !dormant;
   const sigh = sad && !reduced ? Math.pow(Math.max(0,sin(tP*1.65)),4) : 0;
   const react = reduced?0:Math.pow(Math.max(0,sin(tP*.92)),3)
-  const look=has('Fog','Clouds')?4*sin(tP*1.3):wet?2*sin(tP*3):0
-  const flinch=has('Hail','Heavy rain')?Math.pow(Math.abs(sin(tP*4)),6):0
-  const sway=has('Spring','Autumn')?.075*sin(tP*2):hot?-.06*react:0
-  const hop=has('Snow','Spring','Drizzle')&&!dormant?react*7:0
+  // Pivot at the base. Keep weather and mood motion within one shared limit.
+  const flinch=has('Hail','Heavy rain')?Math.pow(Math.abs(sin(tP*2)),6):0
+  const sway=has('Spring','Autumn')?.009*sin(tP*1.25):hot?-.008*react:0
+  const lean=(curious?-.024:hopeful?-.012:dormant?.018:0)+(gust?-.012:0)
+  const drift=sway+(playful?.009:gust?.006:.003)*sin(tP*1.5)
   oval(341, 400, 69, 10, '#254a4938');
   c.save();
-  c.translate(341+look, 402 - hop - 10*revival - (startled ? 5 : 0));
-  c.rotate(sway)
-  if(hopeful)c.rotate(-.055+.035*sin(tP*1.9))
-  if(playful)c.rotate(.065*sin(tP*2.5))
-  if(proud)c.translate(0,-5*(1-Math.cos(tP*3)))
-  if(dormant){
-    c.rotate(.09+.025*sin(tP)+.018*sigh*sin(tP*22))
-    c.scale(1+.018*sigh,1-.045*sigh)
-  }
-  if(curious)c.rotate(-.12);
-  c.rotate(gust ? -0.105 + 0.04 * sin(tP * 5) : 0.016 * sin(tP * 2));
-  if (cold) c.translate(1.45 * sin(tP * 26), 0);
-  const squash = startled ? 0.9 : 1 + 0.012 * sin(tP * 2.5) - flinch*.065 - (hot?.05*react:0);
+  c.translate(341,402-2*revival);
+  c.rotate(lean+drift);
+  const squash = 1 + .004*sin(tP*1.6) - .009*flinch - .009*sigh - (startled?.012:0);
   c.scale(0.79 / squash, 0.79 * squash);
   c.translate(-220, -400);
   if (wet) {

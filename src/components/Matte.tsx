@@ -1,8 +1,8 @@
+import { SoundPressable as Pressable } from '../components/SoundPressable';
 import {
   Text as RNText,
   type TextProps,
   View,
-  Pressable,
   Modal,
   KeyboardAvoidingView,
   useWindowDimensions,
@@ -67,7 +67,8 @@ export function Header({
   );
 }
 const icons = {
-  sprout: 'M12 21V14C12 8 16 4 22 4C22 10 18 14 12 14ZM12 17C12 11 8 8 2 8C2 14 6 17 12 17ZM6 21H18',
+  sprout:
+    'M12 21V14C12 8 16 4 22 4C22 10 18 14 12 14ZM12 17C12 11 8 8 2 8C2 14 6 17 12 17ZM6 21H18',
   glass:
     'M4 4Q12 1 20 4L17.5 20Q12 23 6.5 20ZM4 4Q12 7 20 4M6 11Q9 9 12 11T18 11',
   trash: 'M3 6H21M9 6V3H15V6M6 6L7 21H17L18 6M10 10V17M14 10V17',

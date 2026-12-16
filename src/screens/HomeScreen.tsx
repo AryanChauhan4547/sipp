@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { useLocalSearchParams, router } from 'expo-router';
+import { useCue } from '../motion/useCue';
 import { View, Pressable, AppState, Linking, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAudioPlayer } from 'expo-audio';
@@ -32,6 +33,7 @@ import { light } from '../motion/feedback';
 import { springs, pourMl } from '../motion/springs';
 const steps = [150, 250, 500];
 export function HomeScreen() {
+  const openSound = useCue('open');
   const s = useHydrationStore(),
     t = useSippTheme(),
     insets = useSafeAreaInsets();
@@ -389,7 +391,10 @@ export function HomeScreen() {
               <MotionPressable
                 accessibilityRole="button"
                 accessibilityLabel="Drink"
-                onPress={() => open('Drink')}
+                onPress={() => {
+                  openSound();
+                  open('Drink');
+                }}
                 style={{
                   height: 52,
                   borderRadius: 32,

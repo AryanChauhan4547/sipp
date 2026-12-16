@@ -13,8 +13,11 @@ beforeEach(() => {
   Platform.OS = 'android';
 });
 test.each(payApps)('targets $name without a default resolver', async (app) => {
-  mockOpen.mockReturnValue(true);
-  await openSupportUpi(app);
+  mockOpen.mockImplementation((pkg) => pkg === app.package);
+  await openSupportUpi();
+  expect(mockOpen).toHaveBeenCalledTimes(
+    payApps.findIndex((a) => a.package === app.package) + 1,
+  );
   expect(mockOpen).toHaveBeenCalledWith(
     app.package,
     expect.stringMatching(
@@ -31,16 +34,18 @@ test('only the three approved Android identifiers are used', () => {
   ]);
 });
 test('unavailable app never falls back to the default UPI handler', async () => {
-  await expect(openSupportUpi(payApps[1])).rejects.toThrow();
+  await expect(openSupportUpi()).rejects.toThrow();
   Platform.OS = 'ios';
   jest.mocked(Linking.canOpenURL).mockResolvedValue(false);
-  await expect(openSupportUpi(payApps[0])).rejects.toThrow();
+  await expect(openSupportUpi()).rejects.toThrow();
   expect(Linking.openURL).not.toHaveBeenCalled();
 });
-test.each(payApps)('iOS asks only $name', async (app) => {
+test.each(payApps)('iOS opens only $name', async (app) => {
   Platform.OS = 'ios';
-  jest.mocked(Linking.canOpenURL).mockResolvedValue(true);
-  await openSupportUpi(app);
+  jest
+    .mocked(Linking.canOpenURL)
+    .mockImplementation(async (url) => url.startsWith(app.scheme));
+  await openSupportUpi();
   expect(Linking.openURL).toHaveBeenCalledWith(
     expect.stringContaining(app.scheme + '?pa='),
   );
