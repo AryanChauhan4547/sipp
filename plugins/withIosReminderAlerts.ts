@@ -9,7 +9,8 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
     willPresent notification: UNNotification,
     withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
   ) {
-    let reminder = notification.request.identifier.hasPrefix("sipp-reminder-ios-")
+    let id = notification.request.identifier
+    let reminder = id.hasPrefix("sipp-reminder-ios-") || id == "sipp-preview" || id == "sipp-lock-preview"
     completionHandler(reminder ? [.banner, .list, .sound] : [])
   }
 }

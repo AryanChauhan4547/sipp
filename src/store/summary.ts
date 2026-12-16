@@ -1,4 +1,4 @@
-import { getLocalDateKey, type HydrationLog } from './hydrationMath';
+import { historyIndex, getLocalDateKey, type HydrationLog } from './hydrationMath';
 import { nutrition, dailyNutrition } from './nutrition';
 import { breakdown } from './smart';
 export function mood(progress: number, playing = false) {
@@ -15,10 +15,7 @@ export function getDailyDrinkBreakdown(
   logs: HydrationLog[],
   date: string = getLocalDateKey(new Date()),
 ) {
-  const rows = logs.filter(
-    (l) => getLocalDateKey(new Date(l.loggedAt)) === date,
-  );
-  return summarizeRows(rows);
+  return summarizeRows(historyIndex(logs).rows.get(date)?.slice() ?? []);
 }
 
 // Bucket visible dates in a single pass, keeping the original order within each day.
@@ -26,12 +23,8 @@ export function getDrinkBreakdowns(
   logs: readonly HydrationLog[],
   dates: string[],
 ) {
-  const buckets = new Map<string, HydrationLog[]>();
-  for (const date of dates) buckets.set(date, []);
-  for (const log of logs) {
-    buckets.get(getLocalDateKey(new Date(log.loggedAt)))?.push(log);
-  }
-  return dates.map((date) => summarizeRows(buckets.get(date) ?? []));
+  const { rows } = historyIndex(logs);
+  return dates.map((date) => summarizeRows(rows.get(date)?.slice() ?? []));
 }
 
 function summarizeRows(rows: HydrationLog[]) {

@@ -107,7 +107,7 @@ private struct QuickLogButton: View {
       .background(Color.slate, in: Capsule())
   }
   var body: some View {
-    if #available(iOSApplicationExtension 17.0, *) {
+    if #available(iOSApplicationExtension 17.0, *), sharedContainer != nil {
       Button(intent: LogWaterIntent()) { label }.buttonStyle(.plain)
     } else {
       Link(destination: URL(string: "sipp:///widget-log?ml=250&source=live-activity")!) { label }
@@ -201,7 +201,12 @@ private struct HydrationHomeWidgetView: View {
   }
 
   var body: some View {
-    if family == .accessoryCircular {
+    if sharedContainer == nil {
+      VStack {
+        Label("Sipp", systemImage: "drop.fill")
+        if family != .accessoryCircular { QuickLogButton() }
+      }.widgetURL(URL(string: "sipp:///"))
+    } else if family == .accessoryCircular {
       let percent = progress >= 1 ? 100 : min(99, Int((progress * 100).rounded()))
       Gauge(value: progress) { Text("Sipp") } currentValueLabel: {
         Text("\(percent)%").font(.caption.bold()).monospacedDigit().minimumScaleFactor(0.6)

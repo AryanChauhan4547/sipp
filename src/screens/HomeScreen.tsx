@@ -30,8 +30,7 @@ import { Header, Text, Sheet, Legend, Icon, row } from '../components/Matte';
 import { MotionPressable } from '../components/Controls';
 import { DrinkSheet, Boosts } from '../components/DrinkSheet';
 import { VolumeDialer } from '../components/VolumeDialer';
-import { MultiDrinkArc } from '../components/MultiDrinkArc';
-import { LiquidWaveCanvas } from '../components/LiquidWaveCanvas';
+import { MultiDrinkArc, LiquidWaveCanvas } from '../components/HomeArt';
 import { LiveNumber } from '../components/RollingOdometer';
 import { light } from '../motion/feedback';
 import { springs, pourMl } from '../motion/springs';
@@ -246,6 +245,7 @@ export function HomeScreen() {
             width={w}
             height={h}
             gyro={s.gyroEnabled}
+            paused={Platform.OS === 'web' && !!sheet}
             {...{ progress, faceProgress, event, celebrate: party }}
           />
           <View style={{ marginHorizontal: pad, marginTop: top }}>

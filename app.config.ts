@@ -32,7 +32,7 @@ const config: ExpoConfig = {
         },
       ],
     },
-    entitlements: {
+    entitlements: process.env.SIPP_PERSONAL_TEAM === '1' ? {} : {
       'com.apple.security.application-groups': ['group.com.sipp.hydration'],
     },
     infoPlist: {

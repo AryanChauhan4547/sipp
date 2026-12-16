@@ -34,7 +34,7 @@ struct SippActivityAttributes: ActivityAttributes {
       percent = fraction >= 1 ? 100 : min(99, Int((100 * Double(total) / Double(self.goalMl)).rounded()))
       paceStatus = HydrationSharedStore.pace(effectiveMl, self.goalMl)
       mood = fraction >= 1 ? "goal" : (fraction >= 0.25 ? "happy" : "thirsty")
-      let colors = ["4A8BAE", "DFCEB9", "74A892", "BA7B57", "D6A566"]
+      let colors = ["4A8BAE", "DFCEB9", "74A892", "BA7B57", "D6A566", "C96D68"]
       drinkSegments = zip(colors, volumes).compactMap { color, ml in
         guard ml > 0 else { return nil }
         return DrinkSegment(colorHex: color, ratio: Double(ml) / Double(max(total, 1)))
@@ -126,7 +126,7 @@ final class SippLiveActivity: Module {
 
     Function("clearSharedData") { () throws -> Void in
       try HydrationSharedStore.locked { defaults in
-        defaults.removePersistentDomain(forName: hydrationAppGroup)
+        defaults.removePersistentDomain(forName: hydrationDomain)
       }
       WidgetCenter.shared.reloadAllTimelines()
     }

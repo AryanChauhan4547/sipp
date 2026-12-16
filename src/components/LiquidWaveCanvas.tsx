@@ -10,7 +10,7 @@ import {
   usePathValue,
 } from '@shopify/react-native-skia';
 import { useEffect, useCallback } from 'react';
-import { View, AppState, StyleSheet, Platform } from 'react-native';
+import { View, AppState, StyleSheet, Platform, PixelRatio } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { Gyroscope } from 'expo-sensors';
 import { useFocusEffect } from 'expo-router';
@@ -34,6 +34,7 @@ export function LiquidWaveCanvas({
   progress,
   faceProgress,
   gyro,
+  paused,
   event,
   celebrate,
 }: {
@@ -42,6 +43,7 @@ export function LiquidWaveCanvas({
   progress: N;
   faceProgress: N;
   gyro: boolean;
+  paused: boolean;
   event: number;
   celebrate: number;
 }) {
@@ -72,7 +74,7 @@ export function LiquidWaveCanvas({
         sub: ReturnType<typeof Gyroscope.addListener> | undefined;
       function activate(active: boolean) {
         const token = ++generation;
-        frames.setActive(active && !reduced);
+        frames.setActive(active && !reduced && !paused);
         sub?.remove();
         tilt.set(0);
         if (reduced || !gyro || !active || Platform.OS === 'web') return;
@@ -97,7 +99,7 @@ export function LiquidWaveCanvas({
         l.remove();
         activate(false);
       };
-    }, [frames, gyro, tilt, reduced]),
+    }, [frames, gyro, tilt, reduced, paused]),
   );
   useEffect(() => {
     if (event && !reduced) {
@@ -230,30 +232,43 @@ export function LiquidWaveCanvas({
         impact.set(time.value);
       }
     });
+  // Limit only the animated backing surface. Keep gestures and overlay text
+  // in layout coordinates, independent of the display pixel density.
+  const ratio = Platform.OS === 'web' ? Math.min(1, 1.5 / PixelRatio.get()) : 1;
+  const canvasStyle = ratio === 1 ? StyleSheet.absoluteFill : {
+    width: w * ratio,
+    height: h * ratio,
+    transformOrigin: 'top left',
+    transform: [{ scale: 1 / ratio }],
+  };
   return (
     <GestureDetector gesture={touch}>
       <View style={StyleSheet.absoluteFill} collapsable={false}>
-        <Canvas style={StyleSheet.absoluteFill}>
-          <Path path={rear} color="#86B8D466" />
-          <Path path={front}>
-            <LinearGradient
-              start={vec(0, h * 0.49)}
-              end={vec(0, h * 0.94)}
-              colors={['#C5E1EE', ...waterGradient]}
-            />
-          </Path>
-          <Path path={glint} color="#FFFFFF77" />
-          {[0, 1, 2, 3, 4, 5, 6].map((i) => (
-            <Bubble key={i} w={w} h={h} i={i} time={time} />
-          ))}
-          <Path path={line} style="stroke" strokeWidth={4} color="#467F9E" />
-          <DropletMascot
-            {...{ time, x, y, angle, scale, play, progress: faceProgress }}
-          />
-          {Array.from({ length: 24 }, (_, i) => (
-            <Particle key={i} {...{ i, time, source, y, impact, w, party }} />
-          ))}
-        </Canvas>
+        <View pointerEvents="none" style={canvasStyle}>
+          <Canvas style={StyleSheet.absoluteFill}>
+            <Group transform={[{ scale: ratio }]}>
+              <Path path={rear} color="#86B8D466" />
+              <Path path={front}>
+                <LinearGradient
+                  start={vec(0, h * 0.49)}
+                  end={vec(0, h * 0.94)}
+                  colors={['#C5E1EE', ...waterGradient]}
+                />
+              </Path>
+              <Path path={glint} color="#FFFFFF77" />
+              {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+                <Bubble key={i} w={w} h={h} i={i} time={time} />
+              ))}
+              <Path path={line} style="stroke" strokeWidth={4} color="#467F9E" />
+              <DropletMascot
+                {...{ time, x, y, angle, scale, play, progress: faceProgress }}
+              />
+              {Array.from({ length: 24 }, (_, i) => (
+                <Particle key={i} {...{ i, time, source, y, impact, w, party }} />
+              ))}
+            </Group>
+          </Canvas>
+        </View>
       </View>
     </GestureDetector>
   );

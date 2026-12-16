@@ -2,6 +2,7 @@ import { nutrition } from './nutrition';
 import { defaultVessels } from './vessels';
 import {
   getLocalDateKey,
+  historyIndex,
   type HydrationLog,
   DRINK_TYPES,
   type DrinkType,
@@ -68,14 +69,18 @@ export function late(l: HydrationLog, sleep: string, hours: number) {
   );
 }
 export function breakdown(logs: HydrationLog[]) {
-  return (Object.keys(DRINK_TYPES) as DrinkType[]).map((type) => {
-    const rows = logs.filter((l) => l.drinkType === type);
-    return {
-      type,
-      ml: rows.reduce((n, l) => n + l.amountMl, 0),
-      net: rows.reduce((n, l) => n + l.hydrationMl, 0),
-    };
-  });
+  const totals = new Map(
+    (Object.keys(DRINK_TYPES) as DrinkType[]).map((type) => [
+      type, { type, ml: 0, net: 0 },
+    ]),
+  );
+  for (const log of logs) {
+    const item = totals.get(log.drinkType);
+    if (!item) continue;
+    item.ml += log.amountMl;
+    item.net += log.hydrationMl;
+  }
+  return [...totals.values()];
 }
 export function challenges(
   logs: HydrationLog[],
@@ -84,6 +89,7 @@ export function challenges(
   hours: number,
   now = new Date(),
 ) {
+  const days = historyIndex(logs).rows;
   const consecutive = (
     ok: (rows: HydrationLog[]) => boolean,
     limit: number,
@@ -95,10 +101,7 @@ export function challenges(
       i <= limit && count < limit;
       i++, cursor.setDate(cursor.getDate() - 1)
     ) {
-      const rows = logs.filter(
-        (l) =>
-          getLocalDateKey(new Date(l.loggedAt)) === getLocalDateKey(cursor),
-      );
+      const rows = days.get(getLocalDateKey(cursor)) ?? [];
       if (rows.length && ok(rows)) count++;
       else if (i) break;
     }

@@ -22,7 +22,7 @@ import { GlassCard } from '../components/GlassCard';
 import { useHydrationStore } from '../store/hydrationStore';
 import {
   aggregateHistory,
-  getLocalDateKey,
+  historyIndex,
   type HydrationLog,
 } from '../store/hydrationMath';
 
@@ -91,15 +91,12 @@ function bestStreak(
   goals: Record<string, number>,
   base: number,
 ) {
-  const days = new Map<string, number>();
-  for (const l of logs) {
-    const k = getLocalDateKey(new Date(l.loggedAt));
-    days.set(k, (days.get(k) ?? 0) + l.hydrationMl);
-  }
+  const days = historyIndex(logs).totals;
   let best = 0,
     last = 0,
     run = 0;
-  for (const [day, n] of [...days].sort()) {
+  for (const day of [...days.keys()].sort()) {
+    const n = days.get(day) ?? 0;
     if (n < (goals[day] ?? base)) continue;
     const d = Date.parse(day);
     run = d - last === 86400000 ? run + 1 : 1;

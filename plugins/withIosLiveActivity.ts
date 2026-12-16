@@ -25,6 +25,7 @@ const withIosLiveActivity: ConfigPlugin = (config) => {
     return modConfig;
   });
 
+  if (process.env.SIPP_PERSONAL_TEAM === '1') return withLiveActivitiesEnabled;
   return withEntitlementsPlist(withLiveActivitiesEnabled, (modConfig) => {
     modConfig.modResults[
       'com.apple.developer.usernotifications.time-sensitive'

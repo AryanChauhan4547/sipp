@@ -7,7 +7,8 @@ self.addEventListener('install', (event) => {
         FILES.map(
           (file) =>
             new Request(new URL(file, self.registration.scope), {
-              cache: 'reload',
+              // Let the browser reuse startup downloads and revalidate static files.
+              cache: file.startsWith('_expo/') ? 'force-cache' : 'no-cache',
             }),
         ),
       ),

@@ -8,11 +8,17 @@ import {
 } from 'node:fs';
 
 const base = '/sipp/';
+copyFileSync('dist/sipp-180.png', 'dist/apple-touch-icon.png');
 const html = readFileSync('dist/index.html', 'utf8').replace(
+  '<div id="root"></div>',
+  '<div id="root"><img src="/sipp/apple-touch-icon.png" width="88" height="88" style="margin:auto;border-radius:22px" alt="Sipp"></div>',
+).replace(
   '</head>',
   `
+    <link rel="icon" type="image/png" sizes="192x192" href="${base}sipp-192.png">
     <link rel="manifest" href="${base}manifest.webmanifest">
-    <link rel="apple-touch-icon" href="${base}sipp-180.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="${base}apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-title" content="Sipp">
     <meta name="theme-color" content="#172B35">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <script defer src="${base}install.js"></script>

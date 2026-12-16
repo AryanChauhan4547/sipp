@@ -46,16 +46,37 @@ export function calculateHydration(
   return Math.round(amountMl * DRINK_TYPES[drinkType]);
 }
 
+// Zustand replaces the log array on writes. Share one local-day index across
+// screens and let obsolete snapshots be collected with their array.
+type HistoryIndex = {
+  zone: string;
+  rows: Map<string, HydrationLog[]>;
+  totals: Map<string, number>;
+};
+const snapshots = new WeakMap<readonly HydrationLog[], HistoryIndex>();
+export function historyIndex(logs: readonly HydrationLog[]) {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const cached = snapshots.get(logs);
+  if (cached && cached.zone === zone) return cached;
+  const rows = new Map<string, HydrationLog[]>();
+  const totals = new Map<string, number>();
+  for (const log of logs) {
+    const day = getLocalDateKey(new Date(log.loggedAt));
+    const bucket = rows.get(day);
+    if (bucket) bucket.push(log);
+    else rows.set(day, [log]);
+    totals.set(day, (totals.get(day) ?? 0) + log.hydrationMl);
+  }
+  const index = { zone, rows, totals };
+  snapshots.set(logs, index);
+  return index;
+}
+
 export function getDailyIntake(
   logs: readonly HydrationLog[],
   date: Date,
 ): number {
-  const dateKey = getLocalDateKey(date);
-  return logs.reduce((total, log) => {
-    return getLocalDateKey(new Date(log.loggedAt)) === dateKey
-      ? total + log.hydrationMl
-      : total;
-  }, 0);
+  return historyIndex(logs).totals.get(getLocalDateKey(date)) ?? 0;
 }
 
 export function aggregateHistory(
@@ -67,11 +88,7 @@ export function aggregateHistory(
   if (!Number.isInteger(days) || days < 1) {
     throw new RangeError('History length must be a positive integer.');
   }
-  const totals = new Map<string, number>();
-  for (const log of logs) {
-    const key = getLocalDateKey(new Date(log.loggedAt));
-    totals.set(key, (totals.get(key) ?? 0) + log.hydrationMl);
-  }
+  const { totals } = historyIndex(logs);
 
   const history: DailyHistory[] = [];
   const cursor = new Date(
@@ -95,11 +112,7 @@ export function calculateStreak(
   today: Date = new Date(),
   goals: Record<string, number> = {},
 ): number {
-  const totals = new Map<string, number>();
-  for (const log of logs) {
-    const date = getLocalDateKey(new Date(log.loggedAt));
-    totals.set(date, (totals.get(date) ?? 0) + log.hydrationMl);
-  }
+  const { totals } = historyIndex(logs);
   const cursor = new Date(
     today.getFullYear(),
     today.getMonth(),

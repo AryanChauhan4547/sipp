@@ -6,6 +6,9 @@ import WidgetKit
 import UserNotifications
 
 let hydrationAppGroup = "group.com.sipp.hydration"
+// Personal Team builds can use ActivityKit but cannot share an App Group.
+let sharedContainer = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: hydrationAppGroup)
+let hydrationDomain = sharedContainer == nil ? "sipp.local.reminders" : hydrationAppGroup
 let pendingHydrationLogsKey = "pendingIntentLogs"
 let hydrationIntakeKey = "dailyIntakeMl"
 let hydrationGoalKey = "dailyGoalMl"
@@ -120,7 +123,7 @@ enum HydrationSharedStore {
   }
 
   static func defaults() throws -> UserDefaults {
-    guard let defaults = UserDefaults(suiteName: hydrationAppGroup) else {
+    guard let defaults = UserDefaults(suiteName: hydrationDomain) else {
       throw IntentError.sharedStorageUnavailable
     }
     return defaults
@@ -135,10 +138,10 @@ enum HydrationSharedStore {
     return formatter.string(from: date)
   }
 
-  static let drinks = ["Water", "Milk", "Electrolytes", "Coffee", "Tea"]
+  static let drinks = ["Water", "Milk", "Electrolytes", "Coffee", "Tea", "soft_drink"]
 
   static func locked<T>(_ operation: (UserDefaults) throws -> T) throws -> T {
-    guard let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: hydrationAppGroup)
+    guard let container = sharedContainer ?? FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first
       else { throw IntentError.sharedStorageUnavailable }
     let descriptor = open(container.appendingPathComponent("intent.lock").path, O_CREAT | O_RDWR, 0o600)
     guard descriptor >= 0 else { throw IntentError.sharedStorageUnavailable }
@@ -165,6 +168,7 @@ enum HydrationSharedStore {
       let current = (sameDay ? store.integer(forKey: hydrationIntakeKey) : 0) + 250
       let target = goal(store, today: sameDay)
       var volumes = store.array(forKey: "drinkVolumes") as? [Int] ?? []
+      if sameDay && volumes.count == 5 { volumes.append(0) }
       if !sameDay || volumes.count != drinks.count { volumes = Array(repeating: 0, count: drinks.count) }
       volumes[0] += 250
       var logs = try pending(store)
