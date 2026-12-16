@@ -45,3 +45,10 @@ yarn-error.*
 # Local Workers state and VAPID secrets
 .wrangler/
 .dev.vars*
+
+# Signing material, environment overrides and local build previews
+*.keystore
+.env.*
+!.env.example
+/work/
+/outputs/

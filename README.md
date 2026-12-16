@@ -1,5 +1,9 @@
 <div align="center">
 
+**Official Sipp repository** · [Aryan Chauhan](https://github.com/AryanChauhan4547) maintains [AryanChauhan4547/sipp](https://github.com/AryanChauhan4547/sipp).
+Verify the owner and repository before installing a [release](https://github.com/AryanChauhan4547/sipp/releases). A fork is an independent copy and does not establish endorsement by the maintainer.
+
+
 # Sipp
 
 ### [Open Sipp on the web](https://aryanchauhan4547.github.io/sipp/) · iPhone, Android and desktop
