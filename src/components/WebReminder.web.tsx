@@ -1,12 +1,34 @@
-import { useEffect, useState } from 'react';
+import { listenPush, pushActive, syncPush } from '../services/webPush';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Pressable, Text } from 'react-native';
 import { useHydrationStore } from '../store/hydrationStore';
 
 export function WebReminder() {
+  const remote = useSyncExternalStore(listenPush, pushActive, () => false);
+  useEffect(() => {
+    const refresh = () => void syncPush(false);
+    refresh();
+    window.addEventListener('online', refresh);
+    window.addEventListener('focus', refresh);
+    const stop = useHydrationStore.subscribe((s, prev) => {
+      if (
+        s.logs !== prev.logs ||
+        s.reminders !== prev.reminders ||
+        s.dailyGoalMl !== prev.dailyGoalMl ||
+        s.dayKey !== prev.dayKey
+      )
+        void syncPush(s.logs !== prev.logs && s.smartResetOnLog);
+    });
+    return () => {
+      stop();
+      window.removeEventListener('online', refresh);
+      window.removeEventListener('focus', refresh);
+    };
+  }, []);
   const interval = useHydrationStore((s) => s.reminders.intervalMinutes);
   const enabled = useHydrationStore((s) => s.reminders.enabled);
   const last = useHydrationStore((s) => s.logs.at(-1)?.id);
-  return enabled ? <Timer key={last} interval={interval} /> : null;
+  return enabled && !remote ? <Timer key={last} interval={interval} /> : null;
 }
 
 function Timer({ interval }: { interval: number }) {

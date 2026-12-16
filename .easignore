@@ -45,3 +45,5 @@ yarn-error.*
 
 /public/canvaskit.wasm
 /outputs/
+
+/reminder-worker/

@@ -1,0 +1,11 @@
+{
+  "name": "sipp-reminders",
+  "main": "index.mjs",
+  "compatibility_date": "2026-12-15",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": {"enabled":false},
+  "vars": { "APP_ORIGIN":"https://aryanchauhan4547.github.io" },
+  "durable_objects": {"bindings":[{"name":"REMINDERS","class_name":"Reminder"}]},
+  "migrations":[{"tag":"v1","new_sqlite_classes":["Reminder"]}]
+}

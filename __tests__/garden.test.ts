@@ -102,3 +102,22 @@ test('thirsty through exactly half of effective goal, independent from dormancy'
   expect(check(0).dormant).toBe(false);
   expect(new Set([...monthly, ...berries]).size).toBe(288);
 });
+
+test('garden labels respect measured conditions during a decorative event', () => {
+  const { sceneWeather, observedLabel } =
+    require('../src/garden/weather') as typeof import('../src/garden/weather');
+  const event = { stage: 'Gathering', effect: 'Spring' } as NonNullable<
+    import('../src/garden/events').GardenEvent
+  >;
+  expect(sceneWeather('Rain', event, 'Fog')).toBe('Rain');
+  expect(sceneWeather(undefined, event, 'Fog')).toBe('Spring');
+  expect(sceneWeather(undefined, null, 'Fog')).toBe('Fog');
+  expect(
+    observedLabel({
+      weather_code: 48,
+      is_day: 1,
+      temperature_2m: 1,
+      wind_speed_10m: 0,
+    }),
+  ).toBe('Rime fog');
+});

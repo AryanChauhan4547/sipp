@@ -25,6 +25,8 @@ jobs:
       - run: npm ci
       - run: npx tsc --noEmit && npm run lint && npm test
       - run: npm run build:pwa
+        env:
+          EXPO_PUBLIC_REMINDER_URL: ${{ vars.SIPP_REMINDER_URL }}
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist

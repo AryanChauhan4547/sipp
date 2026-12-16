@@ -18,6 +18,19 @@ class SippWidget : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("SippWidget")
+    Function("openPayment") { pkg: String, query: String ->
+      require(pkg in setOf("com.google.android.apps.nbu.paisa.user", "com.phonepe.app", "net.one97.paytm"))
+      val payment = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("upi://pay?$query"))
+        .setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      try {
+        context.startActivity(payment)
+        true
+      } catch (_: android.content.ActivityNotFoundException) {
+        false
+      } catch (_: SecurityException) {
+        false
+      }
+    }
     Function("pending") { prefs.getString("pendingWidgetLogs", "[]") ?: "[]" }
     Function("snooze") { prefs.getLong("pendingSnooze", 0L).toDouble() }
     Function("nextReminder") { prefs.getLong("nextReminderEpochMs", 0L).toDouble() }

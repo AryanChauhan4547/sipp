@@ -48,8 +48,8 @@ const {
   forecast: measured,
   reduced,
 } = state;
-const weather = eventData ? (eventData.stage==='Afterglow'?'Clear':eventData.effect) : observation;
-const forecast = eventData ? null : measured;
+const weather = observation;
+const forecast = measured;
 const current = () => tree;
 const variety =
   berryArt ? berryArt.shape : berryId < 8
@@ -1077,6 +1077,8 @@ function draw(ms) {
   if (!reduced) requestAnimationFrame(draw);
 }
 document.addEventListener('click', () => {
+  if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage('pip-tap');
+  else if (parent !== window) parent.postMessage('pip-tap','*');
   tap = time;
   shower = time;
 });

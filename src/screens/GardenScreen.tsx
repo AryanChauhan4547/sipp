@@ -4,7 +4,12 @@ import { useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeInUp, useReducedMotion } from 'react-native-reanimated';
 import * as Location from 'expo-location';
-import { conditions, gardenSky } from '../garden/weather';
+import {
+  conditions,
+  gardenSky,
+  observedLabel,
+  sceneWeather,
+} from '../garden/weather';
 import { monthly, berries } from '../garden/catalog';
 import { gardenEvent } from '../garden/events';
 import { growth } from '../garden/growth';
@@ -13,10 +18,10 @@ import { sceneHTML } from '../garden/scene';
 import { persistGardenSeed, useHydrationStore } from '../store/hydrationStore';
 import { useSippTheme } from '../theme/colors';
 
-function useGardenWeather(enabled: boolean) {
-  const [sky, setSky] = useState<Awaited<ReturnType<typeof conditions>> | null>(
-    null,
-  );
+function useGardenWeather(enabled: boolean, now: Date) {
+  const [sky, setSky] = useState<
+    (Awaited<ReturnType<typeof conditions>> & { at: number }) | null
+  >(null);
   useEffect(() => {
     if (!enabled) {
       return;
@@ -26,11 +31,14 @@ function useGardenWeather(enabled: boolean) {
     async function refresh() {
       controller?.abort();
       const req = (controller = new AbortController());
-      const timer = setTimeout(() => req.abort(), 18000);
+      const timer = setTimeout(() => {
+        req.abort();
+        if (!closed) setSky(null);
+      }, 18000);
       try {
         const permission = await Location.getForegroundPermissionsAsync();
         if (!permission.granted || closed) {
-          if (!closed) setSky(null);
+          if (!closed && !req.signal.aborted) setSky(null);
           return;
         }
         const pos = await Location.getCurrentPositionAsync({
@@ -43,9 +51,10 @@ function useGardenWeather(enabled: boolean) {
           pos.coords.longitude,
           req.signal,
         );
-        if (!closed && !req.signal.aborted) setSky(current);
+        if (!closed && !req.signal.aborted)
+          setSky({ ...current, at: Date.now() });
       } catch {
-        if (!closed) setSky(null);
+        if (!closed && !req.signal.aborted) setSky(null);
       } finally {
         clearTimeout(timer);
       }
@@ -58,7 +67,7 @@ function useGardenWeather(enabled: boolean) {
       clearInterval(interval);
     };
   }, [enabled]);
-  return enabled ? sky : null;
+  return enabled && sky && now.getTime() - sky.at < 17 * 60000 ? sky : null;
 }
 export function GardenScreen() {
   const [active, setActive] = useState(false);
@@ -95,8 +104,8 @@ function VisibleGarden() {
     baseGoal,
     dailyGoalMl,
   } = useHydrationStore();
-  const sky = useGardenWeather(gardenWeather);
   const [now, setNow] = useState(() => new Date());
+  const sky = useGardenWeather(gardenWeather, now);
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
     function schedule() {
@@ -118,7 +127,11 @@ function VisibleGarden() {
     [date, gardenSeed, logs, goals, baseGoal, dailyGoalMl],
   );
   const { month, tree, berryId, target, progress, health } = data;
-  const effect = sky?.weather ?? gardenSky(now, gardenSeed);
+  const effect = sceneWeather(
+    sky?.weather,
+    eventData,
+    gardenSky(now, gardenSeed),
+  );
   const html = sceneHTML({
     dormant: data.dormant,
     thirsty: data.thirsty,
@@ -173,10 +186,12 @@ function VisibleGarden() {
         <Text style={[styles.name, ink]}>
           {data.ml.toLocaleString()} / {dailyGoalMl.toLocaleString()} ml
         </Text>
-        <Text style={muted}>
+        <Text style={[muted, { flexShrink: 1, textAlign: 'right' }]}>
           {sky
-            ? Math.round(sky.forecast.temperature_2m) + '°C · ' + sky.weather
-            : 'Garden · ' + effect}
+            ? Math.round(sky.forecast.temperature_2m) +
+              '°C · ' +
+              observedLabel(sky.forecast)
+            : 'Simulated · ' + effect}
         </Text>
       </View>
       {eventData && (

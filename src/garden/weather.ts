@@ -54,7 +54,12 @@ export async function conditions(
   const data = schema.parse((await response.json()).current);
   return {
     forecast: data,
-    weather: weatherEffect(data, new Date().getMonth(), lat < 0),
+    weather:
+      data.weather_code === 48
+        ? 'Fog'
+        : data.weather_code <= 1 && data.wind_speed_10m < 25
+          ? 'Clear'
+          : weatherEffect(data, new Date().getMonth(), lat < 0),
   };
 }
 
@@ -140,4 +145,48 @@ export function gardenSky(date: Date, seed: number) {
     (date.getHours() < 7 || date.getHours() >= 19)
     ? 'Clear'
     : sky;
+}
+
+export function sceneWeather(
+  observed: string | undefined,
+  event: import('./events').GardenEvent,
+  decorative: string,
+) {
+  if (observed) return observed;
+  if (!event) return decorative;
+  return event.stage === 'Afterglow' ? 'Clear' : event.effect;
+}
+
+export function observedLabel(data: Conditions) {
+  const names: Record<number, string> = {
+    0: 'Clear',
+    1: 'Mainly clear',
+    2: 'Partly cloudy',
+    3: 'Overcast',
+    45: 'Fog',
+    48: 'Rime fog',
+    51: 'Light drizzle',
+    53: 'Drizzle',
+    55: 'Dense drizzle',
+    56: 'Freezing drizzle',
+    57: 'Freezing drizzle',
+    61: 'Light rain',
+    63: 'Rain',
+    65: 'Heavy rain',
+    66: 'Freezing rain',
+    67: 'Freezing rain',
+    71: 'Light snow',
+    73: 'Snow',
+    75: 'Heavy snow',
+    77: 'Snow grains',
+    80: 'Showers',
+    81: 'Showers',
+    82: 'Heavy showers',
+    85: 'Snow showers',
+    86: 'Heavy snow',
+    95: 'Thunderstorm',
+    96: 'Hail',
+    99: 'Hail',
+  };
+  return names[data.weather_code] ?? 'Local';
 }

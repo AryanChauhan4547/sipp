@@ -2,18 +2,16 @@
 // Install a whole build before replacing any older one. Only cache public files.
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches
-      .open(CACHE)
-      .then((cache) =>
-        cache.addAll(
-          FILES.map(
-            (file) =>
-              new Request(new URL(file, self.registration.scope), {
-                cache: 'reload',
-              }),
-          ),
+    caches.open(CACHE).then((cache) =>
+      cache.addAll(
+        FILES.map(
+          (file) =>
+            new Request(new URL(file, self.registration.scope), {
+              cache: 'reload',
+            }),
         ),
       ),
+    ),
   );
 });
 self.addEventListener('activate', (event) => {
@@ -43,6 +41,28 @@ self.addEventListener('fetch', (event) => {
         (await cache.match(new URL(route ? 'index.html' : path, scope))) ||
         fetch(req)
       );
+    })(),
+  );
+});
+
+self.addEventListener('push', (event) => {
+  event.waitUntil(
+    self.registration.showNotification('Sipp', {
+      body: 'Time for a sip of water',
+      tag: 'sipp-reminder',
+      icon: new URL('sipp-192.png', self.registration.scope).href,
+    }),
+  );
+});
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    (async () => {
+      const scope = self.registration.scope;
+      const pages = await self.clients.matchAll({ type: 'window' });
+      const existing = pages.find((page) => page.url.startsWith(scope));
+      if (existing) return existing.focus();
+      return self.clients.openWindow(scope);
     })(),
   );
 });

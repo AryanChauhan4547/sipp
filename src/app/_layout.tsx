@@ -1,3 +1,4 @@
+import { useCue } from '../motion/useCue';
 import { WebReminder } from '../components/WebReminder';
 import { tick } from '../motion/feedback';
 import Animated, {
@@ -27,6 +28,7 @@ import { Icon, type IconName } from '../components/Matte';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function RootLayout() {
+  const tabSound = useCue('tab');
   const reduced = useReducedMotion();
   const { bottom } = useSafeAreaInsets();
   const ready = useHydrationStore((s) => s.onboardingCompleted);
@@ -102,7 +104,10 @@ export default function RootLayout() {
         <Tabs
           screenListeners={({ navigation }) => ({
             tabPress: () => {
-              if (!navigation.isFocused() && !reduced) tick();
+              if (!navigation.isFocused()) {
+                tabSound();
+                if (!reduced) tick();
+              }
             },
           })}
           screenOptions={{

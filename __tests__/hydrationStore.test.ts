@@ -163,7 +163,7 @@ it('resets the profile, boosts, rewards and logs and runs native cleanup', async
   useHydrationStore.setState({
     onboardingCompleted: true,
     earnedMilestones: [30],
-    soundEnabled: true,
+    soundEnabled: false,
   });
   state.addDrink('Water', 250);
   state.boost('heatBoost');
@@ -177,7 +177,7 @@ it('resets the profile, boosts, rewards and logs and runs native cleanup', async
     heatBoost: false,
     workoutBoost: false,
     goals: {},
-    soundEnabled: false,
+    soundEnabled: true,
   });
   expect(useHydrationStore.getState().getStreak()).toBe(0);
 });

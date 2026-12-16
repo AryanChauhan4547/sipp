@@ -41,3 +41,7 @@ yarn-error.*
 /ios
 /android
 /public/canvaskit.wasm
+
+# Local Workers state and VAPID secrets
+.wrangler/
+.dev.vars*

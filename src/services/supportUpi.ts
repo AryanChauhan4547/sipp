@@ -1,41 +1,41 @@
-import { ActionSheetIOS, Linking, Platform } from 'react-native';
+import { requireNativeModule } from 'expo';
+import { Linking, Platform } from 'react-native';
 import { SUPPORT_UPI } from '../config/links';
 
-const query =
-  'pa=' + encodeURIComponent(SUPPORT_UPI) + '&pn=Aryan%20Chauhan&cu=INR';
-const generic = 'upi://pay?' + query;
+export const payApps = [
+  {
+    name: 'Google Pay',
+    scheme: 'gpay://upi/pay',
+    package: 'com.google.android.apps.nbu.paisa.user',
+  },
+  { name: 'PhonePe', scheme: 'phonepe://pay', package: 'com.phonepe.app' },
+  { name: 'Paytm', scheme: 'paytmmp://pay', package: 'net.one97.paytm' },
+] as const;
+export type PayApp = (typeof payApps)[number];
 
-export async function openSupportUpi(): Promise<void> {
+export async function openSupportUpi(app: PayApp): Promise<void> {
+  const query =
+    'pa=' + encodeURIComponent(SUPPORT_UPI) + '&pn=Aryan%20Chauhan&cu=INR';
+  if (Platform.OS === 'android') {
+    const bridge = requireNativeModule<{
+      openPayment: (pkg: string, query: string) => boolean;
+    }>('SippWidget');
+    if (!bridge.openPayment(app.package, query)) throw Error('App unavailable');
+    return;
+  }
+  const url = app.scheme + '?' + query;
   if (Platform.OS === 'web') {
-    window.location.assign(generic);
-    return;
-  }
-  if (Platform.OS !== 'ios') {
-    await Linking.openURL(generic);
-    return;
-  }
-  const apps = [
-    { name: 'Google Pay', url: 'gpay://upi/pay?' + query },
-    { name: 'PhonePe', url: 'phonepe://pay?' + query },
-    { name: 'Paytm', url: 'paytmmp://pay?' + query },
-  ];
-  const available = await Promise.all(
-    apps.map((app) => Linking.canOpenURL(app.url).catch(() => false)),
-  );
-  const installed = apps.filter((_, index) => available[index]);
-  if (installed.length < 2) {
-    await Linking.openURL(installed[0]?.url ?? generic);
-    return;
-  }
-  const index = await new Promise<number>((resolve) => {
-    ActionSheetIOS.showActionSheetWithOptions(
-      {
-        title: 'Choose a UPI app',
-        options: [...installed.map((app) => app.name), 'Cancel'],
-        cancelButtonIndex: installed.length,
-      },
-      resolve,
+    window.location.assign(
+      /Android/i.test(navigator.userAgent)
+        ? 'intent://pay?' +
+            query +
+            '#Intent;scheme=upi;package=' +
+            app.package +
+            ';end'
+        : url,
     );
-  });
-  if (installed[index]) await Linking.openURL(installed[index].url);
+    return;
+  }
+  if (!(await Linking.canOpenURL(url))) throw Error('App unavailable');
+  await Linking.openURL(url);
 }

@@ -1,3 +1,4 @@
+import { useCue } from '../motion/useCue';
 import {
   Canvas,
   Group,
@@ -204,22 +205,27 @@ export function LiquidWaveCanvas({
     'worklet';
     draw(p, false, true);
   });
+  const pip = useCue('pip');
+  const water = useCue('water');
   const touch = Gesture.Pan()
-    .enabled(!reduced)
     .minDistance(0)
     .onBegin((e) => {
       if (
         Math.abs(e.x - x.value) < 54 * scale &&
         Math.abs(e.y - y.value + 45 * scale) < 64 * scale
       ) {
-        play.set(time.value);
+        if (!reduced) play.set(time.value);
         runOnJS(light)();
+        runOnJS(pip)();
+      } else if (e.y >= surface(e.x)) {
+        runOnJS(water)();
       }
+      if (reduced) return;
       source.set(e.x);
       impact.set(time.value);
     })
     .onUpdate((e) => {
-      if (time.value - impact.value > 100) {
+      if (!reduced && time.value - impact.value > 100) {
         source.set(e.x);
         impact.set(time.value);
       }

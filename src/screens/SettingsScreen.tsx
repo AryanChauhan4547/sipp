@@ -1,3 +1,11 @@
+import {
+  disablePush,
+  enablePush,
+  pushActive,
+  testPush,
+  unavailable,
+  listenPush,
+} from '../services/webPush';
 import { saveCalendar } from '../utils/reminderCalendar';
 import * as Location from 'expo-location';
 import {
@@ -15,7 +23,7 @@ import {
   observeNetworkLabel,
   type NetworkLabel,
 } from '../utils/network';
-import { useState, useCallback, type ReactNode } from 'react';
+import { useState, useEffect, useCallback, type ReactNode } from 'react';
 import {
   Alert,
   AppState,
@@ -359,6 +367,73 @@ const initial = {
   gyro: false,
   live: false,
 };
+function WebPushControls() {
+  const t = useSippTheme();
+  const [active, setActive] = useState(pushActive);
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => listenPush(() => setActive(pushActive())), []);
+  const problem = unavailable();
+  async function run(action: () => Promise<void>, done: string) {
+    if (busy) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      await action();
+      setMessage(done);
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : 'Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <View style={{ gap: 14 }}>
+      <Text style={{ color: t.ink, lineHeight: 21 }}>
+        Get alerts even when Sipp is closed. Enabling shares your browser push
+        subscription, time zone, reminder schedule and pause time with Sipp on
+        Cloudflare. No drinks or location are sent. Reopen within 30 days to
+        keep alerts active.
+      </Text>
+      {!!problem && <Text style={{ color: t.inkMuted }}>{problem}</Text>}
+      {active && !problem && (
+        <Chip
+          label="Test on this device"
+          action={() =>
+            void run(
+              testPush,
+              'Test sent to this device. Check notification settings and Focus if it did not appear.',
+            )
+          }
+        />
+      )}
+      {(active || !problem) && (
+        <Chip
+          label={
+            busy
+              ? 'Updating…'
+              : active
+                ? 'Turn off Web Push'
+                : 'Enable Web Push'
+          }
+          action={() =>
+            void run(
+              active ? disablePush : enablePush,
+              active
+                ? 'Web Push is off.'
+                : 'Web Push is on. Remove duplicate Calendar alerts if needed.',
+            )
+          }
+        />
+      )}
+      {!!message && (
+        <Text accessibilityLiveRegion="polite" style={{ color: t.ink }}>
+          {message}
+        </Text>
+      )}
+    </View>
+  );
+}
 export function SettingsScreen() {
   const theme = useSippTheme(),
     state = useHydrationStore(),
@@ -646,14 +721,21 @@ export function SettingsScreen() {
             checked={state.liveEnabled && device.live}
           />
         )}
+        {Platform.OS !== 'web' && (
+          <Item
+            title="Haptics"
+            icon="motion"
+            checked={state.hapticsEnabled}
+            toggle={(v) => state.configure({ hapticsEnabled: v })}
+          />
+        )}
         <Item
-          title="Haptics & Sound"
+          title="App sounds"
+          hint="Water, Pip, garden and tabs"
           icon="sound"
           last
-          checked={state.hapticsEnabled || state.soundEnabled}
-          toggle={(v) =>
-            state.configure({ hapticsEnabled: v, soundEnabled: v })
-          }
+          checked={state.soundEnabled}
+          toggle={(v) => state.configure({ soundEnabled: v })}
         />
       </Group>
       <Group name="HYDRATION & SCHEDULE">
@@ -673,7 +755,7 @@ export function SettingsScreen() {
         <Item
           last
           title="Smart Reset Reminders"
-          hint={Platform.OS === 'web' ? 'While Sipp is open' : undefined}
+          hint={Platform.OS === 'web' ? 'Resets after each drink' : undefined}
           value={
             !r.enabled
               ? 'Off'
@@ -699,6 +781,12 @@ export function SettingsScreen() {
       </Group>
       {Platform.OS === 'web' && (
         <Group name="WEB APP">
+          <Item
+            title="Web Push"
+            hint="Background reminders & test alert"
+            icon="bell"
+            onPress={() => show('Web Push')}
+          />
           <Item
             title="Install Sipp"
             hint="Home Screen & offline use"
@@ -768,6 +856,7 @@ export function SettingsScreen() {
       {!!error && <Text style={{ color: theme.danger }}>{error}</Text>}
       {!!modal && (
         <Sheet title={modal} close={close}>
+          {modal === 'Web Push' && <WebPushControls />}
           {modal === 'Install Sipp' && (
             <Text style={{ color: theme.ink, lineHeight: 22 }}>
               On iPhone, open this page in Safari, tap Share, then Add to Home
@@ -963,9 +1052,10 @@ export function SettingsScreen() {
               widgets and Live Activities can show your progress. Optional
               Garden weather sends rounded coordinates to Open-Meteo. Support
               receives your email address and any reviewed diagnostics only if
-              you send an email. We do not track you or sell data. Export or
-              reset your records in Settings. Backups and exported files are
-              separate.
+              you send an email. Optional Web Push shares a browser subscription
+              and reminder schedule with Cloudflare. We do not track you or sell
+              data. Export or reset your records in Settings. Backups and
+              exported files are separate.
             </Text>
           )}
           {[

@@ -17,7 +17,7 @@ export const defaults = {
   caffeineHours: 7,
   smartResetOnLog: true,
   hapticsEnabled: true,
-  soundEnabled: false,
+  soundEnabled: true,
   gyroEnabled: true,
   liveEnabled: true,
   vessels: defaultVessels,
