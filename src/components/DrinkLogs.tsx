@@ -38,23 +38,23 @@ function DrinkMark({ type }: { type: HydrationLog['drinkType'] }) {
   );
 }
 
-function LogRow({
-  log,
-  onDelete,
-  compact = false,
-}: {
-  log: HydrationLog;
-  onDelete: () => void;
-  compact?: boolean;
-}) {
-  const theme = useSippTheme();
-  const drink = DRINK_CATALOG[log.drinkType],
-    n = nutrition(log.drinkType, log.amountMl);
-  const warn = n.sugarG > 30 || n.caffeineMg > 300;
-  const time = new Date(log.loggedAt).toLocaleTimeString('en-US', {
+function formatTime(log: HydrationLog) {
+  return new Date(log.loggedAt).toLocaleTimeString('en-US', {
     hour: 'numeric',
     minute: '2-digit',
   });
+}
+
+function LogRow({
+  log,
+  onDelete,
+}: {
+  log: HydrationLog;
+  onDelete: () => void;
+}) {
+  const theme = useSippTheme();
+  const n = nutrition(log.drinkType, log.amountMl);
+  const warn = n.sugarG > 30 || n.caffeineMg > 300;
   const x = useSharedValue(0);
   const gesture = Gesture.Pan()
     .activeOffsetX([-15, 15])
@@ -96,33 +96,15 @@ function LogRow({
           }}
           style={[
             styles.logRow,
-            { backgroundColor: theme.surface, minHeight: compact ? 47 : 72 },
+            { backgroundColor: theme.surface, minHeight: 47 },
             animatedStyle,
           ]}
         >
-          {!compact && (
-            <>
-              <Text style={[styles.time, { color: theme.inkMuted }]}>
-                {time}
-              </Text>
-              <View style={styles.track}>
-                <View
-                  style={[styles.thread, { backgroundColor: theme.line }]}
-                />
-                <DrinkMark type={log.drinkType} />
-              </View>
-            </>
-          )}
           <View style={{ flex: 1, gap: 3 }}>
-            <Text
-              style={{
-                fontWeight: compact ? '500' : '700',
-                fontSize: compact ? 13 : 15,
-              }}
-            >
-              {compact ? time : drink.label}
+            <Text style={{ fontSize: 13, fontWeight: '500' }}>
+              {formatTime(log)}
             </Text>
-            {(!compact || log.drinkType !== 'Water') && (
+            {log.drinkType !== 'Water' && (
               <Text
                 style={{
                   fontSize: 12,
@@ -158,35 +140,24 @@ export function DrinkLogs({
   onDelete: (id: string) => void;
 }) {
   const theme = useSippTheme();
-  const [grouped, setGrouped] = useState(false);
-  const [expanded, expand] = useState<string | null | undefined>();
-  const sorted = useMemo(
-    () =>
-      [...rows].sort((a, b) => Date.parse(b.loggedAt) - Date.parse(a.loggedAt)),
-    [rows],
-  );
-  const groups = useMemo(
-    () =>
-      mix
-        .filter((m) => m.ml > 0)
-        .sort((a, b) => b.ml - a.ml)
-        .map((m) => ({
-          ...m,
-          entries: sorted.filter((r) => r.drinkType === m.type),
-        })),
-    [sorted, mix],
-  );
+  const [expanded, expand] = useState<HydrationLog['drinkType'] | null>(null);
+  const groups = useMemo(() => {
+    const byDrink = new Map<HydrationLog['drinkType'], HydrationLog[]>();
+    for (const log of [...rows].sort(
+      (a, b) => Date.parse(b.loggedAt) - Date.parse(a.loggedAt),
+    )) {
+      const entries = byDrink.get(log.drinkType);
+      if (entries) entries.push(log);
+      else byDrink.set(log.drinkType, [log]);
+    }
+    return Array.from(byDrink, ([type, entries]) => ({
+      ...mix.find((m) => m.type === type)!,
+      entries,
+    }));
+  }, [rows, mix]);
   const percent = completion(rawMl, effectiveMl, target);
   const remaining = Math.max(0, target - effectiveMl);
   const muted = { color: theme.inkMuted, fontSize: 13 };
-  const renderLog = (log: HydrationLog, compact = false) => (
-    <LogRow
-      key={log.id}
-      log={log}
-      compact={compact}
-      onDelete={() => onDelete(log.id)}
-    />
-  );
   return (
     <>
       <View style={[styles.summary, { backgroundColor: theme.accentSoft }]}>
@@ -241,121 +212,85 @@ export function DrinkLogs({
         <Text>No drinks logged on this date.</Text>
       ) : (
         <>
-          <View style={[styles.tabs, { backgroundColor: theme.surfaceRaised }]}>
-            {['Timeline', 'By drink'].map((label, i) => {
-              const active = grouped === (i === 1);
+          <View>
+            {groups.map((g) => {
+              const open = expanded === g.type;
               return (
-                <Pressable
-                  key={label}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: active }}
-                  onPress={() => setGrouped(i === 1)}
-                  style={[
-                    styles.tab,
-                    active && { backgroundColor: theme.accentSoft },
-                  ]}
+                <Animated.View
+                  key={g.type}
+                  layout={LinearTransition.duration(180)}
                 >
-                  <Text
-                    style={{
-                      fontWeight: '700',
-                      color: active ? theme.ink : theme.inkMuted,
-                    }}
+                  <View
+                    pointerEvents="none"
+                    style={[styles.thread, { backgroundColor: theme.line }]}
+                  />
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: open }}
+                    onPress={() => expand(open ? null : g.type)}
+                    style={styles.group}
                   >
-                    {label}
-                  </Text>
-                </Pressable>
+                    <Text style={[styles.time, { color: theme.inkMuted }]}>
+                      {formatTime(g.entries[0])}
+                    </Text>
+                    <DrinkMark type={g.type} />
+                    <View style={{ flex: 1, gap: 3 }}>
+                      <Text style={styles.amount}>
+                        {DRINK_CATALOG[g.type].label}
+                      </Text>
+                      <Text style={muted}>
+                        {g.entries.length}{' '}
+                        {g.entries.length === 1 ? 'drink' : 'drinks'} ·{' '}
+                        {g.percent}%
+                      </Text>
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          color:
+                            g.sugarG > 30 || g.caffeineMg > 300
+                              ? theme.danger
+                              : theme.inkMuted,
+                        }}
+                      >
+                        {highlight(g.type, g.ml)}
+                      </Text>
+                    </View>
+                    <Text style={styles.amount}>
+                      {g.ml.toLocaleString('en-US')} ml
+                    </Text>
+                    <View
+                      style={{
+                        transform: [{ rotate: open ? '90deg' : '0deg' }],
+                      }}
+                    >
+                      <Icon name="chevron" size={16} color={theme.accent} />
+                    </View>
+                  </Pressable>
+                  {open && (
+                    <Animated.View
+                      entering={FadeIn.duration(155)}
+                      style={[
+                        styles.children,
+                        { borderColor: DRINK_CATALOG[g.type].color },
+                      ]}
+                    >
+                      {g.entries.map((log) => (
+                        <LogRow
+                          key={log.id}
+                          log={log}
+                          onDelete={() => onDelete(log.id)}
+                        />
+                      ))}
+                    </Animated.View>
+                  )}
+                </Animated.View>
               );
             })}
           </View>
-          <Animated.View
-            key={grouped ? 'groups' : 'timeline'}
-            entering={FadeIn.duration(160)}
-          >
-            {grouped ? (
-              <>
-                <View style={styles.mixBar}>
-                  {groups.map((g) => (
-                    <View
-                      key={g.type}
-                      style={{
-                        flex: g.ml,
-                        backgroundColor: DRINK_CATALOG[g.type].color,
-                      }}
-                    />
-                  ))}
-                </View>
-                {groups.map((g, index) => {
-                  const open =
-                    expanded === undefined ? index === 0 : expanded === g.type;
-                  return (
-                    <View
-                      key={g.type}
-                      style={{
-                        borderBottomWidth: StyleSheet.hairlineWidth,
-                        borderColor: theme.line,
-                      }}
-                    >
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityState={{ expanded: open }}
-                        onPress={() => expand(open ? null : g.type)}
-                        style={styles.group}
-                      >
-                        <DrinkMark type={g.type} />
-                        <View style={{ flex: 1, gap: 3 }}>
-                          <Text style={styles.amount}>
-                            {DRINK_CATALOG[g.type].label}
-                          </Text>
-                          <Text style={muted}>
-                            {g.entries.length}{' '}
-                            {g.entries.length === 1 ? 'drink' : 'drinks'} ·{' '}
-                            {g.percent}%
-                          </Text>
-                          <Text
-                            style={{
-                              fontSize: 12,
-                              color:
-                                g.sugarG > 30 || g.caffeineMg > 300
-                                  ? theme.danger
-                                  : theme.inkMuted,
-                            }}
-                          >
-                            {highlight(g.type, g.ml)}
-                          </Text>
-                        </View>
-                        <Text style={styles.amount}>
-                          {g.ml.toLocaleString('en-US')} ml
-                        </Text>
-                        <View
-                          style={{
-                            transform: [{ rotate: open ? '90deg' : '0deg' }],
-                          }}
-                        >
-                          <Icon name="chevron" size={16} color={theme.accent} />
-                        </View>
-                      </Pressable>
-                      {open && (
-                        <Animated.View
-                          entering={FadeIn.duration(155)}
-                          style={[
-                            styles.children,
-                            { borderColor: DRINK_CATALOG[g.type].color },
-                          ]}
-                        >
-                          {g.entries.map((log) => renderLog(log, true))}
-                        </Animated.View>
-                      )}
-                    </View>
-                  );
-                })}
-              </>
-            ) : (
-              sorted.map((log) => renderLog(log))
-            )}
-          </Animated.View>
           <Text style={muted}>
-            {grouped ? 'Expand a drink' : 'Latest first'} · Swipe left on an
-            entry to delete
+            {expanded && groups.some((g) => g.type === expanded)
+              ? 'Swipe left on an entry to delete'
+              : 'Tap a drink to see its entries'}
           </Text>
         </>
       )}
@@ -385,12 +320,14 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
     textAlign: 'right',
   },
-  track: {
-    alignSelf: 'stretch',
-    alignItems: 'center',
-    justifyContent: 'center',
+  // Centre the line under the 38 px icon after the timestamp and gap.
+  thread: {
+    position: 'absolute',
+    left: 62 + 8 + 19,
+    width: 1,
+    top: 0,
+    bottom: 0,
   },
-  thread: { position: 'absolute', width: 1, top: -5, bottom: -5 },
   mark: {
     height: 38,
     width: 38,
@@ -407,31 +344,15 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   ring: { alignItems: 'center', justifyContent: 'center' },
-  tabs: { flexDirection: 'row', borderRadius: 16, padding: 4 },
-  tab: {
-    flex: 1,
-    minHeight: 42,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  mixBar: {
-    height: 10,
-    borderRadius: 5,
-    overflow: 'hidden',
-    flexDirection: 'row',
-    gap: 2,
-    marginBottom: 5,
-  },
   group: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
     paddingVertical: 13,
   },
   children: {
-    marginLeft: 19,
-    paddingLeft: 18,
+    marginLeft: 62 + 8 + 19,
+    paddingLeft: 12,
     borderLeftWidth: 2,
     marginBottom: 12,
   },
