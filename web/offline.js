@@ -37,10 +37,18 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     (async () => {
       const cache = await caches.open(CACHE);
-      return (
-        (await cache.match(new URL(route ? 'index.html' : path, scope))) ||
-        fetch(req)
-      );
+      const cached = await cache.match(new URL(route ? 'index.html' : path, scope));
+      if (!cached) return fetch(req);
+      // Static hosts can redirect index.html to the directory URL. Navigation
+      // requests reject a cached response carrying that redirect history.
+      if (req.mode === 'navigate' && cached.redirected) {
+        return new Response(cached.body, {
+          status: cached.status,
+          statusText: cached.statusText,
+          headers: cached.headers,
+        });
+      }
+      return cached;
     })(),
   );
 });
