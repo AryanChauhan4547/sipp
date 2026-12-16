@@ -41,7 +41,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RollingOdometer } from '../components/RollingOdometer';
 import { DRINK_CATALOG, matte } from '../theme/tokens';
-import { completion, getDailyDrinkBreakdown, type Mix } from '../store/summary';
+import { completion, getDrinkBreakdowns, type Mix } from '../store/summary';
 import { springs } from '../motion/springs';
 
 function LogRow({
@@ -216,8 +216,15 @@ export function AnalyticsScreen() {
     date = days.some((d) => d.date === selected) ? selected : dayKey;
   const mixes = useMemo(
     () =>
-      history.slice(-period).map((d) => getDailyDrinkBreakdown(logs, d.date)),
+      getDrinkBreakdowns(
+        logs,
+        history.slice(-period).map((d) => d.date),
+      ),
     [history, period, logs],
+  );
+  const best = useMemo(
+    () => bestStreak(logs, state.goals, state.baseGoal),
+    [logs, state.goals, state.baseGoal],
   );
   const totals = mixes[days.findIndex((d) => d.date === date)];
   const { rows, mix, rawMl, effectiveMl } = totals;
@@ -450,7 +457,7 @@ export function AnalyticsScreen() {
             {streak} DAYS
           </Text>
           <Text style={{ color: theme.inkMuted, fontSize: 12 }}>
-            STREAK · Best {bestStreak(logs, state.goals, state.baseGoal)}d
+            STREAK · Best {best}d
           </Text>
         </GlassCard>
         <GlassCard style={{ flex: 1 }}>

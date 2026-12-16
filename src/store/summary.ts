@@ -18,6 +18,23 @@ export function getDailyDrinkBreakdown(
   const rows = logs.filter(
     (l) => getLocalDateKey(new Date(l.loggedAt)) === date,
   );
+  return summarizeRows(rows);
+}
+
+// Bucket visible dates in a single pass, keeping the original order within each day.
+export function getDrinkBreakdowns(
+  logs: readonly HydrationLog[],
+  dates: string[],
+) {
+  const buckets = new Map<string, HydrationLog[]>();
+  for (const date of dates) buckets.set(date, []);
+  for (const log of logs) {
+    buckets.get(getLocalDateKey(new Date(log.loggedAt)))?.push(log);
+  }
+  return dates.map((date) => summarizeRows(buckets.get(date) ?? []));
+}
+
+function summarizeRows(rows: HydrationLog[]) {
   const rawMl = rows.reduce((v, l) => v + l.amountMl, 0);
   const effectiveMl = rows.reduce((v, l) => v + l.hydrationMl, 0);
   const mix = breakdown(rows).map((r) => ({

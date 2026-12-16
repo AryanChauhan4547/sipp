@@ -1,4 +1,7 @@
-import { getDailyDrinkBreakdown } from '../src/store/summary';
+import {
+  getDailyDrinkBreakdown,
+  getDrinkBreakdowns,
+} from '../src/store/summary';
 import {
   dailyNutrition,
   highlight,
@@ -107,3 +110,19 @@ test.each([
     }
   },
 );
+
+it('groups visible days once and preserves local midnight, empty days and log order', () => {
+  const logs = [
+    entry('Milk', 125),
+    entry('Water', 250),
+    entry('Tea', 150),
+    entry('Coffee', 90),
+  ].map((log, i) => ({
+    ...log,
+    loggedAt: new Date(2026, 0, 1, 0, [-1, 0, 1, 4500][i]).toISOString(),
+  }));
+  const days = ['2025-12-31', '2026-01-01', '2026-01-02'];
+  const grouped = getDrinkBreakdowns(logs, days);
+  expect(grouped).toEqual(days.map((d) => getDailyDrinkBreakdown(logs, d)));
+  expect(grouped.map((g) => g.rawMl)).toEqual([125, 400, 0]);
+});

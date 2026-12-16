@@ -14,6 +14,6 @@ These mixes use samples from three CC0 sources.
 - `select.wav` — S05 Droplet
 - `pip.wav` — P03 Peekaboo
 - `pot.wav` — G02 Wind chime
-- `drop.wav` — W09 Spring bell
+- `drop.wav` — Natural water excerpt from Water Drops, filtered and faded without musical layers
 
 Bundled locally as 22.05 kHz mono PCM.

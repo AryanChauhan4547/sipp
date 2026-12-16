@@ -1,5 +1,5 @@
-import { useEffect, useState, useRef, useCallback } from 'react';
-import { useLocalSearchParams, router } from 'expo-router';
+import { useMemo, useEffect, useState, useRef, useCallback } from 'react';
+import { useFocusEffect, useLocalSearchParams, router } from 'expo-router';
 import { useCue } from '../motion/useCue';
 import { View, Pressable, AppState, Linking, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,7 +17,11 @@ import Animated, {
   FadeOut,
 } from 'react-native-reanimated';
 import { useHydrationStore } from '../store/hydrationStore';
-import { DRINK_TYPES, type DrinkType } from '../store/hydrationMath';
+import {
+  aggregateHistory,
+  DRINK_TYPES,
+  type DrinkType,
+} from '../store/hydrationMath';
 import { completion, getDailyDrinkBreakdown } from '../store/summary';
 import { getExpectedPaceMl, late, caffeine } from '../store/smart';
 import { useSippTheme } from '../theme/colors';
@@ -74,22 +78,30 @@ export function HomeScreen() {
     rows,
     effectiveMl: net,
     rawMl,
-  } = getDailyDrinkBreakdown(s.logs, s.dayKey);
+  } = useMemo(
+    () => getDailyDrinkBreakdown(s.logs, s.dayKey),
+    [s.logs, s.dayKey],
+  );
   const goal = s.dailyGoalMl,
     r = s.reminders,
     last = rows.at(-1),
     pace = getExpectedPaceMl(now, r.quietHoursEnd, r.quietHoursStart, goal);
-  const avg = Math.round(
-    (s
-      .getHistory()
-      .slice(-7)
-      .reduce(
+  const avg = useMemo(() => {
+    const week = aggregateHistory(
+      s.logs,
+      goal,
+      new Date(s.dayKey + 'T12:00:00'),
+      7,
+    );
+    return Math.round(
+      (week.reduce(
         (a, d) => a + Math.min(1, d.intakeMl / (s.goals[d.date] ?? s.baseGoal)),
         0,
       ) *
-      100) /
-      7,
-  );
+        100) /
+        7,
+    );
+  }, [s.logs, s.dayKey, goal, s.goals, s.baseGoal]);
   const [event, bump] = useState(0),
     [party, celebrate] = useState(0),
     prev = useRef(net);
@@ -148,20 +160,32 @@ export function HomeScreen() {
     false,
   );
   const active = useCallback((v: boolean) => frames.setActive(v), [frames]);
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', (a) => {
-      if (a !== 'active') {
+  useFocusEffect(
+    useCallback(() => {
+      let timer: ReturnType<typeof setInterval> | undefined;
+      function pause() {
+        clearInterval(timer);
         down.set(false);
         amount.set(0);
         active(false);
-      } else tick(new Date());
-    });
-    const id = setInterval(() => tick(new Date()), 30000);
-    return () => {
-      sub.remove();
-      clearInterval(id);
-    };
-  }, [down, amount, active]);
+      }
+      function update(isActive: boolean) {
+        pause();
+        if (isActive) {
+          tick(new Date());
+          timer = setInterval(() => tick(new Date()), 30000);
+        }
+      }
+      update(AppState.currentState === 'active');
+      const sub = AppState.addEventListener('change', (a) =>
+        update(a === 'active'),
+      );
+      return () => {
+        sub.remove();
+        pause();
+      };
+    }, [down, amount, active]),
+  );
   const gesture = Gesture.LongPress()
     .enabled(net < goal)
     .minDuration(0)

@@ -71,9 +71,13 @@ enum HydrationSharedStore {
        let existing = requests.compactMap({ ($0.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate() }).min() {
       candidate = existing
     }
-    center.removePendingNotificationRequests(withIdentifiers: requests.map { $0.identifier })
-    prefs.removeObject(forKey: nextReminderKey)
-    guard enabled else { return nil }
+    // Reuse identifiers so the system replaces each alert without an empty queue.
+    var obsolete = Set(requests.map { $0.identifier })
+    guard enabled else {
+      center.removePendingNotificationRequests(withIdentifiers: Array(obsolete))
+      prefs.removeObject(forKey: nextReminderKey)
+      return nil
+    }
     let calendar = Calendar.current
     if paused { candidate = calendar.startOfDay(for: calendar.date(byAdding: .day, value: 1, to: now)!).addingTimeInterval(interval) }
     let start = prefs.integer(forKey: "sleep"), end = prefs.integer(forKey: "wake")
@@ -92,14 +96,25 @@ enum HydrationSharedStore {
       content.interruptionLevel = settings.timeSensitiveSetting == .enabled ? .timeSensitive : .active
       let parts = calendar.dateComponents([.year,.month,.day,.hour,.minute,.second], from: candidate)
       let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
+      let identifier = "sipp-reminder-ios-\(count)"
       do {
-        try await center.add(UNNotificationRequest(identifier: "sipp-reminder-ios-\(count)", content: content, trigger: trigger))
-      } catch { break }
+        try await center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: trigger))
+        obsolete.remove(identifier)
+      } catch {
+        if count == 0 {
+          return requests.compactMap { ($0.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate() }.min()
+        }
+        break
+      }
       if first == nil { first = trigger.nextTriggerDate() }
       count += 1
       if count == 48 { break }
       candidate = candidate.addingTimeInterval(interval)
     }
+    if !obsolete.isEmpty {
+      center.removePendingNotificationRequests(withIdentifiers: Array(obsolete))
+    }
+    prefs.removeObject(forKey: nextReminderKey)
     if let first { prefs.set(first.timeIntervalSince1970 * 1000, forKey: nextReminderKey) }
     return first
   }
