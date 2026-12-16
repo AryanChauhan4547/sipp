@@ -11,13 +11,17 @@ const sounds = {
   pot: require('../../assets/pot.wav'),
   water: require('../../assets/drop.wav'),
 };
+async function playEffect(player: ReturnType<typeof useAudioPlayer>) {
+  if (!useHydrationStore.getState().soundEnabled) return;
+  // Slight level changes keep repeated taps from sounding mechanical.
+  player.volume = 0.87 + Math.random() * 0.13;
+  await player.seekTo(0);
+  if (useHydrationStore.getState().soundEnabled) player.play();
+}
+
 export function useCue(name: keyof typeof sounds) {
   const player = useAudioPlayer(sounds[name]);
   return useCallback(() => {
-    if (!useHydrationStore.getState().soundEnabled) return;
-    void player
-      .seekTo(0)
-      .then(() => player.play())
-      .catch(() => {});
+    void playEffect(player).catch(() => {});
   }, [player]);
 }
