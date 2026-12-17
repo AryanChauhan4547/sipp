@@ -64,7 +64,7 @@ jobs:
           sudo chmod 600 /swap-sipp
           sudo mkswap /swap-sipp
           sudo swapon /swap-sipp
-          ./gradlew --no-daemon --max-workers=1 -PreactNativeArchitectures=arm64-v8a,x86_64 --stacktrace :app:assembleRelease
+          ./gradlew --no-daemon --max-workers=1 -PreactNativeArchitectures=arm64-v8a --stacktrace :app:assembleRelease
         working-directory: android
 
       - name: Name APK for device testing

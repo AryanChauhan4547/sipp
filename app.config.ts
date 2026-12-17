@@ -47,6 +47,7 @@ const config: ExpoConfig = {
   },
   android: {
     package: 'com.sipp.hydration',
+    versionCode: 2,
     adaptiveIcon: {
       foregroundImage: './assets/icon.png',
       backgroundColor: '#000000',
@@ -104,6 +105,7 @@ const config: ExpoConfig = {
     './plugins/withIosReminderAlerts.ts',
     './plugins/withAndroidHydration.ts',
     './plugins/withSippAndroidWidgets.ts',
+    './plugins/withAndroidMinimumSdk.ts',
   ],
 };
 
