@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import { SoundPressable as Pressable } from '../components/SoundPressable';
 import {
   disablePush,
@@ -662,7 +663,7 @@ export function SettingsScreen() {
             onPress={() => perform(notify)}
           />
         )}
-        {Platform.OS !== 'web' && (
+        {(android || (ios && !Constants.expoConfig?.extra?.personalTeam)) && (
           <Item
             title={ios ? 'Time-Sensitive Alerts' : 'Background & Exact Alarms'}
             icon="battery"

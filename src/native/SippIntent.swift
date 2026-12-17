@@ -65,6 +65,8 @@ enum HydrationSharedStore {
     let center = UNUserNotificationCenter.current()
     let requests = await center.pendingNotificationRequests().filter { $0.identifier.hasPrefix("sipp-reminder-") }
     let settings = await center.notificationSettings()
+    prefs.set(settings.soundSetting == .enabled, forKey: "alertSoundEnabled")
+    prefs.set(settings.alertSetting == .enabled, forKey: "alertBannerEnabled")
     let enabled = prefs.bool(forKey: "enabled") && [.authorized, .provisional, .ephemeral].contains(settings.authorizationStatus)
     let paused = prefs.bool(forKey: "pause") && current >= goal
     let now = Date()
@@ -94,8 +96,9 @@ enum HydrationSharedStore {
       }
       let content = UNMutableNotificationContent()
       content.title = "Time for a sip"
-      content.body = "Log a drink to keep your hydration on track."
-      content.sound = .default
+      content.body = "Tap to log 250 ml of water."
+      content.userInfo = ["sippWaterTap": UUID().uuidString]
+      content.sound = UNNotificationSound(named: UNNotificationSoundName("sipp-water.wav"))
       content.interruptionLevel = settings.timeSensitiveSetting == .enabled ? .timeSensitive : .active
       let parts = calendar.dateComponents([.year,.month,.day,.hour,.minute,.second], from: candidate)
       let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)

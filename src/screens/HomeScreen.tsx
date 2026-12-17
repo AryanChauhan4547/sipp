@@ -3,7 +3,6 @@ import { useFocusEffect, useLocalSearchParams, router } from 'expo-router';
 import { useCue } from '../motion/useCue';
 import { View, Pressable, AppState, Linking, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAudioPlayer } from 'expo-audio';
 import * as H from 'expo-haptics';
 import { GestureDetector, Gesture } from 'react-native-gesture-handler';
 import Animated, {
@@ -71,7 +70,7 @@ export function HomeScreen() {
     open('');
     if (customLog === '1') router.setParams({ customLog: undefined });
   }
-  const player = useAudioPlayer(require('../../assets/drop.wav'));
+  const waterSound = useCue('water');
   const {
     mix,
     rows,
@@ -123,15 +122,11 @@ export function HomeScreen() {
   }, [undo]);
   function add(amount: number, type: DrinkType = drink) {
     if (!amount || net >= goal) return;
+    waterSound();
     toast(s.addDrink(type, amount));
     closeSheet();
     if (s.hapticsEnabled)
       void H.impactAsync(H.ImpactFeedbackStyle.Medium).catch(() => {});
-    if (s.soundEnabled)
-      void player
-        .seekTo(0)
-        .then(() => player.play())
-        .catch(() => {});
   }
   const amount = useSharedValue(0),
     elapsed = useSharedValue(0),
@@ -205,6 +200,71 @@ export function HomeScreen() {
   const press = useAnimatedStyle(() => ({
     transform: [{ scale: withSpring(down.value ? 0.95 : 1, springs.tactile) }],
   }));
+  // iOS can cancel a zero-duration long press even on a normal tap.
+  function stopPour() {
+    down.set(false);
+    amount.set(0);
+    active(false);
+  }
+  const waterResponder = Platform.OS === 'ios' ? {
+    onStartShouldSetResponder: () => net < goal,
+    onResponderGrant: () => {
+      elapsed.set(0);
+      amount.set(0);
+      down.set(true);
+      active(true);
+    },
+    onResponderTerminate: stopPour,
+    onResponderRelease: () => {
+      const volume = down.get() ? (elapsed.get() < 0.25 ? ml : amount.get()) : 0;
+      stopPour();
+      if (volume) add(volume);
+    },
+  } : {};
+  const waterButton = (
+    <Animated.View
+      {...waterResponder}
+      accessible
+      accessibilityRole="button"
+      accessibilityLabel={
+        'Log ' + ml + ' ml ' + DRINK_CATALOG[drink].label
+      }
+      onAccessibilityTap={() => add(ml)}
+      style={[
+        {
+          ...row,
+          flex: 1.7,
+          backgroundColor: 'white',
+          borderRadius: 32,
+          height: 52,
+          justifyContent: 'center',
+          gap: 5,
+        },
+        press,
+      ]}
+    >
+      <Icon
+        color={DRINK_CATALOG[drink].color}
+        name="drop"
+        fill
+        size={18}
+      />
+      <Text
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        style={{
+          fontSize: Math.min(19, w * 0.048),
+          color: matte.ink,
+          fontWeight: '600',
+          maxWidth: '82%',
+        }}
+      >
+        {net >= goal
+          ? 'Goal reached'
+          : '+' + ml + ' ml ' + DRINK_CATALOG[drink].label}
+      </Text>
+    </Animated.View>
+  );
   const count = useDerivedValue(() => rawMl + amount.value);
   const pct = useDerivedValue(() =>
     completion(count.value, net + amount.value * factor, goal),
@@ -369,49 +429,9 @@ export function HomeScreen() {
               onSelect={setMl}
             />
             <View style={{ ...row, gap: 16 }}>
-              <GestureDetector gesture={gesture}>
-                <Animated.View
-                  accessible
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    'Log ' + ml + ' ml ' + DRINK_CATALOG[drink].label
-                  }
-                  onAccessibilityTap={() => add(ml)}
-                  style={[
-                    {
-                      ...row,
-                      flex: 1.7,
-                      backgroundColor: 'white',
-                      borderRadius: 32,
-                      height: 52,
-                      justifyContent: 'center',
-                      gap: 5,
-                    },
-                    press,
-                  ]}
-                >
-                  <Icon
-                    color={DRINK_CATALOG[drink].color}
-                    name="drop"
-                    fill
-                    size={18}
-                  />
-                  <Text
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    style={{
-                      fontSize: Math.min(19, w * 0.048),
-                      color: matte.ink,
-                      fontWeight: '600',
-                      maxWidth: '82%',
-                    }}
-                  >
-                    {net >= goal
-                      ? 'Goal reached'
-                      : '+' + ml + ' ml ' + DRINK_CATALOG[drink].label}
-                  </Text>
-                </Animated.View>
-              </GestureDetector>
+              {Platform.OS === 'ios' ? waterButton : (
+                <GestureDetector gesture={gesture}>{waterButton}</GestureDetector>
+              )}
               <MotionPressable
                 accessibilityRole="button"
                 accessibilityLabel="Drink"

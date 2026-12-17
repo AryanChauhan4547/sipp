@@ -349,7 +349,7 @@ export async function testReminder(delayed = false): Promise<void> {
       autoCancel: true,
     },
     ios: {
-      sound: 'default',
+      sound: Platform.OS === 'ios' ? 'sipp-water.wav' : 'default',
       foregroundPresentationOptions: { sound: true, banner: true, list: true },
     },
   };
@@ -363,9 +363,32 @@ export async function testReminder(delayed = false): Promise<void> {
 
 export async function handleNotificationEvent(
   type: EventType,
-  detail: { notification?: { id?: string }; pressAction?: { id?: string } },
+  detail: {
+    notification?: { id?: string; data?: Record<string, unknown>; remote?: unknown };
+    pressAction?: { id?: string };
+  },
 ): Promise<void> {
-  if (Platform.OS === 'ios') return;
+  if (Platform.OS === 'ios') {
+    const note = detail.notification;
+    const tap = note?.data?.sippWaterTap;
+    if (
+      type === EventType.PRESS &&
+      !note?.remote &&
+      /^sipp-reminder-ios-\d+$/.test(note?.id ?? '') &&
+      typeof tap === 'string' &&
+      /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(tap)
+    ) {
+      // Schedule slots repeat. The UUID belongs to one delivered reminder.
+      useHydrationStore.getState().importDrink({
+        id: 'ios-reminder-' + tap,
+        drinkType: 'Water',
+        amountMl: 250,
+        hydrationMl: 250,
+        loggedAt: new Date().toISOString(),
+      });
+    }
+    return;
+  }
   if (
     type !== EventType.ACTION_PRESS &&
     !(

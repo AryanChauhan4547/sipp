@@ -94,7 +94,7 @@ async function synchronizeActivity(manual: boolean): Promise<void> {
   };
 
   const updated = await liveActivityBridge.update(snapshot);
-  if (!state.liveEnabled || currentMl <= 0 || currentMl >= state.dailyGoalMl) {
+  if (!state.liveEnabled || currentMl >= state.dailyGoalMl) {
     await liveActivityBridge.end();
     return;
   }

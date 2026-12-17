@@ -15,6 +15,7 @@ export interface PendingHydrationLog {
 }
 
 interface SippLiveActivityNativeModule {
+  playCue?(name: string): boolean;
   prepare(options: Record<string, number>): Promise<number | null>;
   isAvailable(): Promise<boolean>;
   timeSensitive(): Promise<boolean>;
@@ -40,6 +41,8 @@ const nativeModule =
         'SippLiveActivity',
       )
     : null;
+
+export const playNativeCue = (name: string) => nativeModule?.playCue?.(name) ?? false;
 
 export const liveActivityBridge = {
   timeSensitive: async () =>

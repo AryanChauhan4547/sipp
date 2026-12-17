@@ -49,7 +49,7 @@ jest.mock('@notifee/react-native', () => ({
     createTriggerNotification: jest.fn(),
   },
   AlarmType: { SET_EXACT_AND_ALLOW_WHILE_IDLE: 3 },
-  EventType: { ACTION_PRESS: 2, DELIVERED: 3 },
+  EventType: { PRESS: 1, ACTION_PRESS: 2, DELIVERED: 3 },
   AndroidCategory: { REMINDER: 'reminder' },
   AndroidImportance: { LOW: 2, HIGH: 4 },
   TriggerType: { TIMESTAMP: 0 },
@@ -255,4 +255,55 @@ it('repairs missing native triggers when the phone returns to Sipp', async () =>
   jest.mocked(notifee.createTriggerNotification).mockClear();
   await reconcileWidgets(true);
   expect(notifee.createTriggerNotification).toHaveBeenCalledTimes(24);
+});
+
+it('uses the water sound for both iOS reminder previews', async () => {
+  const { Platform } = jest.requireMock('react-native');
+  const original = Platform.OS;
+  try {
+    Platform.OS = 'ios';
+    await testReminder(false);
+    await testReminder(true);
+    const alert = expect.objectContaining({
+      ios: expect.objectContaining({
+        sound: 'sipp-water.wav',
+        foregroundPresentationOptions: { sound: true, banner: true, list: true },
+      }),
+    });
+    expect(notifee.displayNotification).toHaveBeenCalledWith(alert);
+    expect(notifee.createTriggerNotification).toHaveBeenCalledWith(
+      alert,
+      expect.objectContaining({ timestamp: Date.now() + 30000 }),
+    );
+  } finally {
+    Platform.OS = original;
+  }
+});
+
+it('logs one water per tapped local iOS reminder, even when a slot is reused', async () => {
+  const { Platform } = jest.requireMock('react-native');
+  const original = Platform.OS;
+  try {
+    Platform.OS = 'ios';
+    const notification = {
+      id: 'sipp-reminder-ios-0',
+      data: { sippWaterTap: '201fd598-f481-4786-a31f-0123456789ab' },
+    };
+    await handleNotificationEvent(EventType.DELIVERED, { notification });
+    await handleNotificationEvent(EventType.PRESS, {
+      notification: { ...notification, id: 'sipp-lock-preview' },
+    });
+    await handleNotificationEvent(EventType.PRESS, {
+      notification: { ...notification, remote: {} },
+    });
+    expect(store.getState().logs).toHaveLength(0);
+    await handleNotificationEvent(EventType.PRESS, { notification });
+    await handleNotificationEvent(EventType.PRESS, { notification });
+    expect(store.getState().getTodayIntake()).toBe(250);
+    notification.data.sippWaterTap = '3e03ab30-00a1-40ba-8df2-0123456789ab';
+    await handleNotificationEvent(EventType.PRESS, { notification });
+    expect(store.getState().getTodayIntake()).toBe(500);
+  } finally {
+    Platform.OS = original;
+  }
 });

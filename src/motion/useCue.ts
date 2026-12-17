@@ -1,3 +1,4 @@
+import { playNativeCue } from '../native/liveActivity';
 import { useAudioPlayer } from 'expo-audio';
 import { useCallback } from 'react';
 import { useHydrationStore } from '../store/hydrationStore';
@@ -22,6 +23,8 @@ async function playEffect(player: ReturnType<typeof useAudioPlayer>) {
 export function useCue(name: keyof typeof sounds) {
   const player = useAudioPlayer(sounds[name]);
   return useCallback(() => {
+    if (!useHydrationStore.getState().soundEnabled) return;
+    if (playNativeCue(name === 'water' ? 'drop' : name)) return;
     void playEffect(player).catch(() => {});
-  }, [player]);
+  }, [name, player]);
 }

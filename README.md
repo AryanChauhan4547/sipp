@@ -6,7 +6,7 @@ Verify the owner and repository before installing a [release](https://github.com
 
 # Sipp
 
-### [Open Sipp on the web](https://aryanchauhan4547.github.io/sipp/) · iPhone, Android and desktop
+### [Preview Sipp on the web](https://aryanchauhan4547.github.io/sipp/) · iPhone, Android and desktop
 
 [Features](#features) · [Architecture](#architecture) · [Run locally](#run-locally) · [Verification](#verification) · [Roadmap and limits](#roadmap-and-known-limits)
 
@@ -14,7 +14,15 @@ Verify the owner and repository before installing a [release](https://github.com
 
 Sipp helps a person record drinks, follow a daily hydration goal, and review recent intake. The app combines a Skia liquid dashboard with motion, local storage, history views, reminder preferences, and an Expo native build configuration.
 
-The UI and local preference flows are implemented. **Operating-system reminder delivery is not yet connected**, and the current revision still needs simulator/device runtime verification. See the verification section before treating this as a store-ready app.
+### Sipp 2.0 on iPhone
+
+Tap a scheduled hydration reminder to record **250 ml of water**. Dismissing it, receiving it or tapping a test alert leaves intake unchanged. If you tap by mistake, remove the entry in Insights → Logs.
+
+On supported iPhones, hold the Dynamic Island to see your progress and use **+250 ml**. With a Personal Team build this action opens Sipp to save the drink. The Lock Screen also shows the Live Activity. Enable notifications and sound in iOS Settings, then use Smart Reset Reminders → Test on lock screen in Sipp.
+
+For a personal installation, connect your iPhone to a Mac with Xcode and a development certificate. After installing dependencies, run `npm run ios:personal`. Renew the build when its provisioning profile expires. Keep backups of your data before changing signing teams or uninstalling.
+
+[Android test builds](https://github.com/AryanChauhan4547/sipp/actions/workflows/android-test-apk.yml) · [Web preview](https://aryanchauhan4547.github.io/sipp/) · [Privacy](PRIVACY.md)
 
 ## Install the web app
 
@@ -28,8 +36,10 @@ Run `npm run build:pwa` to generate the GitHub Pages deployment under `dist` for
 
 - Set a daily intake goal and record timestamped drinks.
 - Track actual millilitres for water, milk, electrolyte drinks, tea, coffee and soft drinks. Nutrient estimates scale with the amount logged. See [serving references](docs/support.html).
-- Add a quick amount or enter a custom volume.
-- Review and remove today's log entries.
+- Select a quick amount or hold the water button to pour.
+- Review the timeline in Insights, expand a drink for details and remove incorrect entries.
+- Grow Pip’s garden with daily progress and follow weekly and monthly plants.
+- Export and restore Sipp data with a JSON backup.
 - Calculate goal progress and streaks from locally stored history.
 
 ### Liquid motion and interaction
@@ -54,7 +64,7 @@ Run `npm run build:pwa` to generate the GitHub Pages deployment under `dist` for
 - Reanimated and Gesture Handler
 - Expo Sensors and Haptics
 - MMKV-backed Zustand persistence
-- Native notification package integration scaffold
+- Local reminders, ActivityKit and WidgetKit
 
 The application uses Expo's prebuild workflow. Native projects are generated from app.config.ts and config plugins; keep native configuration changes in those sources so prebuild remains reproducible.
 
@@ -111,8 +121,8 @@ A successful cloud build also depends on EAS account access and Android/iOS sign
 
 ## Roadmap and known limits
 
-- Reminder interval and quiet-hour preferences are stored locally, but notification scheduling, delivery, and action handling must be connected and verified before reminders can be called active.
-- Native ActivityKit/WidgetKit scaffolding is declared in the Expo configuration; verify generated extension targets and platform behavior before describing Live Activities or widgets as shipped features.
+- Alerts follow system permissions, sound settings and Focus. Test delivery on the target device.
+- Personal Team builds lack shared App Group storage. The standalone widget provides a quick link while the Live Activity receives updates from Sipp.
 - HealthKit and Health Connect are future integrations, not implemented health sync.
 - Simulator/device interaction testing remains necessary for gyroscope fallback, haptics, navigation, persistence, and native startup.
 - Intake calculations are wellness tracking aids and should not be treated as medical advice.

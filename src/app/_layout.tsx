@@ -11,7 +11,8 @@ import Animated, {
   useDerivedValue,
 } from 'react-native-reanimated';
 import { useEffect, useState } from 'react';
-import { AppState, type AppStateStatus } from 'react-native';
+import { setAudioModeAsync } from 'expo-audio';
+import { AppState, Platform, type AppStateStatus } from 'react-native';
 import { Tabs, usePathname } from 'expo-router';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StatusBar } from 'expo-status-bar';
@@ -29,6 +30,14 @@ import { Icon, type IconName } from '../components/Matte';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function RootLayout() {
+  useEffect(() => {
+    if (Platform.OS === 'ios') {
+      void setAudioModeAsync({
+        playsInSilentMode: true,
+        interruptionMode: 'mixWithOthers',
+      }).catch(() => {});
+    }
+  }, []);
   const tabSound = useCue('tab');
   const reduced = useReducedMotion();
   const { bottom } = useSafeAreaInsets();

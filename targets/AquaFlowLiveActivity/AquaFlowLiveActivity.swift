@@ -42,7 +42,10 @@ private struct SippActivityWidget: Widget {
         DynamicIslandExpandedRegion(.bottom) {
           VStack(alignment: .leading, spacing: 6) {
             DrinkBar(state: state)
-            Text(state.paceStatus).font(.caption)
+            Text("\(state.percent)% · \(state.paceStatus)")
+              .font(.caption).monospacedDigit().lineLimit(1)
+              .frame(maxWidth: .infinity, alignment: .center)
+              .padding(.horizontal, 18)
           }
         }
       } compactLeading: {
@@ -52,7 +55,7 @@ private struct SippActivityWidget: Widget {
       } minimal: {
         HydrationRing(progress: Double(state.percent)/100, size: 21)
           .overlay { Image(systemName: "drop.fill").font(.system(size: 10)).foregroundStyle(Color.ocean) }
-      }.keylineTint(Color.ocean)
+      }.widgetURL(URL(string: "sipp:///")).keylineTint(Color.ocean)
     }
   }
 }

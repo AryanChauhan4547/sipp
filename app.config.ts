@@ -5,7 +5,7 @@ const config: ExpoConfig = {
   slug: 'sipp',
   experiments: { baseUrl: process.env.EXPO_PUBLIC_WEB_BASE || '' },
   owner: 'aryan4547s-team',
-  extra: { eas: { projectId: '1f1ddb41-0bec-4bfe-8712-c064adba5148' } },
+  extra: { personalTeam: process.env.SIPP_PERSONAL_TEAM === '1', eas: { projectId: '1f1ddb41-0bec-4bfe-8712-c064adba5148' } },
   version: '2.0.0',
   orientation: 'portrait',
   scheme: 'sipp',

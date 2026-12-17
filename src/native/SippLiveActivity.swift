@@ -5,6 +5,7 @@ import UserNotifications
 
 #if canImport(ExpoModulesCore)
 internal import ExpoModulesCore
+import AVFoundation
 #endif
 
 struct DrinkSegment: Codable, Hashable {
@@ -48,6 +49,7 @@ struct SippActivityAttributes: ActivityAttributes {
 
 #if canImport(ExpoModulesCore)
 final class SippLiveActivity: Module {
+  private var cues: [String: AVAudioPlayer] = [:]
   private let currentIntakeKey = "dailyIntakeMl"
   private let dailyGoalKey = "dailyGoalMl"
   private let nextReminderKey = "nextReminderEpochMs"
@@ -55,6 +57,36 @@ final class SippLiveActivity: Module {
 
   func definition() -> ModuleDefinition {
     Name("SippLiveActivity")
+
+    Function("playCue") { (name: String) -> Bool in
+      guard let player = self.cues[name] else { return false }
+      player.currentTime = 0
+      return player.play()
+    }
+
+    OnCreate {
+      for name in ["drop", "tab", "dial", "open", "select", "pip", "pot"] {
+        if let url = Bundle.main.url(forResource: name, withExtension: "wav", subdirectory: "assets/assets"),
+           let player = try? AVAudioPlayer(contentsOf: url) {
+          player.volume = 0.95
+          player.prepareToPlay()
+          self.cues[name] = player
+        }
+      }
+      // iOS resolves local notification sounds from Library/Sounds.
+      let files = FileManager.default
+      guard let source = Bundle.main.url(forResource: "drop", withExtension: "wav", subdirectory: "assets/assets"),
+            let library = files.urls(for: .libraryDirectory, in: .userDomainMask).first else { return }
+      let folder = library.appendingPathComponent("Sounds", isDirectory: true)
+      let destination = folder.appendingPathComponent("sipp-water.wav")
+      guard !files.fileExists(atPath: destination.path) else { return }
+      do {
+        try files.createDirectory(at: folder, withIntermediateDirectories: true)
+        try files.copyItem(at: source, to: destination)
+      } catch {
+        NSLog("Sipp reminder sound unavailable. Using iOS default.")
+      }
+    }
 
     AsyncFunction("prepare") { (options: [String: Int]) async throws -> Double? in
       let prefs = try HydrationSharedStore.defaults()
@@ -97,6 +129,7 @@ final class SippLiveActivity: Module {
 
       let attributes = SippActivityAttributes(dayKey: Self.localDayKey(Date()))
       let activity = try Activity.request(attributes: attributes, contentState: state, pushType: nil)
+      try HydrationSharedStore.defaults().set(true, forKey: "activityStarted")
       return activity.id
     }
 
