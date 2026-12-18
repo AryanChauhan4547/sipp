@@ -7,7 +7,7 @@ import zipfile
 
 
 MACHINES = {"arm64-v8a": 183, "x86_64": 62}
-REQUIRED_LIBRARIES = ("libreactnative.so", "libhermes.so")
+REQUIRED_LIBRARIES = ("libreactnative.so", "libhermesvm.so")
 PAGE_SIZE = 16 * 1024
 
 

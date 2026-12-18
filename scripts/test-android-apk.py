@@ -59,8 +59,8 @@ class TestReleaseApk(unittest.TestCase):
                 CHECK.verify_apk(apk)
 
     def test_reports_specific_arm64_library_with_4kb_loads(self):
-        with fixture(small_page="lib/arm64-v8a/libhermes.so") as apk:
-            with self.assertRaisesRegex(ValueError, "lib/arm64-v8a/libhermes.so: .*16 KB"):
+        with fixture(small_page="lib/arm64-v8a/libhermesvm.so") as apk:
+            with self.assertRaisesRegex(ValueError, "lib/arm64-v8a/libhermesvm.so: .*16 KB"):
                 CHECK.verify_apk(apk)
 
     def test_empty_bundle_does_not_pass(self):
