@@ -4,21 +4,21 @@ on:
   push:
     branches:
       - main
+      - codex/android-release-compatibility
     paths-ignore:
       - '**.md'
   workflow_dispatch:
 
 permissions:
-  contents: write
-  packages: write
+  contents: read
 
 concurrency:
   group: android-test-apk-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build-and-release:
-    name: Build and release Android test APK
+  build:
+    name: Build signed Android test APK
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -64,77 +64,82 @@ jobs:
           sudo chmod 600 /swap-sipp
           sudo mkswap /swap-sipp
           sudo swapon /swap-sipp
-          ./gradlew --no-daemon --max-workers=1 -PreactNativeArchitectures=arm64-v8a --stacktrace :app:assembleRelease
+          ./gradlew --no-daemon --max-workers=1 -PreactNativeArchitectures=arm64-v8a,x86_64 --stacktrace :app:assembleRelease
         working-directory: android
 
-      - name: Name APK for device testing
+      - name: Verify APK identity, native libraries, and 16 KB alignment
         run: |
           apk="Sipp-Android-${GITHUB_RUN_NUMBER}.apk"
           cp android/app/build/outputs/apk/release/app-release.apk "$apk"
-          unzip -p "$apk" assets/index.android.bundle > "$RUNNER_TEMP/index.android.bundle"
-          test -s "$RUNNER_TEMP/index.android.bundle"
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify "$apk"
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          "$tools/apksigner" verify "$apk"
+          "$tools/zipalign" -c -P 16 4 "$apk"
+          badging=$("$tools/aapt" dump badging "$apk")
+          grep -F "package: name='com.sipp.hydration'" <<< "$badging"
+          grep -Fx "sdkVersion:'34'" <<< "$badging"
+          python3 scripts/check-android-apk.py "$apk"
           sha256sum "$apk" > "$apk.sha256"
 
-      - name: Cold start release on Android 15
-        if: ${{ false }}
-        timeout-minutes: 15
-        run: |
-          sudo chmod 666 /dev/kvm
-          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
-          sdkmanager --install 'emulator' 'platform-tools' 'system-images;android-35;google_apis;x86_64'
-          export ANDROID_AVD_HOME="$HOME/.android/avd"
-          mkdir -p "$ANDROID_AVD_HOME"
-          echo no | avdmanager create avd --force -n sipp -p "$ANDROID_AVD_HOME/sipp.avd" -k 'system-images;android-35;google_apis;x86_64'
-          df -h .
-          find "$HOME" "$ANDROID_HOME" -name sipp.ini 2>/dev/null || true
-          printf 'avd.ini.encoding=UTF-8\npath=%s/sipp.avd\ntarget=android-35\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/sipp.ini"
-          test -f "$ANDROID_AVD_HOME/sipp.avd/config.ini"
-          emulator -list-avds
-          emulator -avd sipp -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          trap 'tail -30 "$RUNNER_TEMP/emulator.log"; timeout 10 adb logcat -b crash -d; timeout 10 adb logcat -d -s ReactNativeJS:E AndroidRuntime:E' ERR
-          timeout 180 adb wait-for-device
-          timeout 240 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 3; done'
-          adb shell input keyevent 82
-          timeout 120 adb install Sipp-Android-*.apk
-          adb logcat -c
-          adb shell am start -W -n com.sipp.hydration/.MainActivity
-          sleep 20
-          adb shell pidof com.sipp.hydration
-          verify_home() {
-            for attempt in {1..8}; do
-              adb shell pidof com.sipp.hydration || return 1
-              if timeout 15 adb shell uiautomator dump /sdcard/sipp.xml; then
-                adb shell cat /sdcard/sipp.xml > "$RUNNER_TEMP/ui.xml"
-                if grep -q 'android.permissioncontroller' "$RUNNER_TEMP/ui.xml"; then
-                  adb shell input keyevent BACK
-                elif grep -q 'package="com.sipp.hydration"' "$RUNNER_TEMP/ui.xml" &&
-                     grep -q 'TODAY' "$RUNNER_TEMP/ui.xml"; then
-                  echo "Verified Sipp Today screen"
-                  return 0
-                fi
-              fi
-              sleep 3
-            done
-            head -c 3000 "$RUNNER_TEMP/ui.xml"
-            return 1
-          }
-          verify_home
-          # Repeat with notification permission granted on the disposable emulator.
-          adb shell am force-stop com.sipp.hydration
-          adb shell pm grant com.sipp.hydration android.permission.POST_NOTIFICATIONS
-          adb shell am start -W -n com.sipp.hydration/.MainActivity
-          sleep 10
-          verify_home
-          adb emu kill
-
-      - name: Save APK as a workflow artifact
+      - name: Save verified files for compatibility jobs
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Sipp-Android-${{ github.run_number }}
-          path: Sipp-Android-${{ github.run_number }}.apk
+          path: |
+            Sipp-Android-${{ github.run_number }}.apk
+            Sipp-Android-${{ github.run_number }}.apk.sha256
           if-no-files-found: error
           retention-days: 30
+
+  compatibility:
+    name: Android API ${{ matrix.api }} release cold start
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api: 34
+            platform: '34'
+          - api: 35
+            platform: '35'
+          - api: 36
+            platform: '36'
+          - api: 37
+            platform: '37.0'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: Sipp-Android-${{ github.run_number }}
+      - name: Install and start the signed APK on a matching x86_64 emulator
+        env:
+          EXPECTED_API: ${{ matrix.api }}
+          IMAGE: system-images;android-${{ matrix.platform }};google_apis;x86_64
+        run: bash scripts/smoke-android-release.sh "Sipp-Android-${GITHUB_RUN_NUMBER}.apk"
+
+  publish:
+    name: Publish compatible test APK
+    needs: [build, compatibility]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: Sipp-Android-${{ github.run_number }}
+      - name: Check the exact tested artifact
+        run: sha256sum --check "Sipp-Android-${GITHUB_RUN_NUMBER}.apk.sha256"
 
       - name: Publish APK to GitHub Releases
         env:
