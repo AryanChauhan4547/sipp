@@ -15,6 +15,12 @@ sudo chmod a+rw /dev/kvm
 sdkmanager --install emulator platform-tools "$IMAGE"
 printf 'no\n' | avdmanager create avd -n sipp -p "$ANDROID_AVD_HOME/sipp.avd" -k "$IMAGE"
 test -f "$ANDROID_AVD_HOME/sipp.avd/config.ini"
+# Some command-line tools still write the pointer under ~/.android/avd even
+# with ANDROID_AVD_HOME set. Give this emulator an explicit job-local pointer.
+target=${IMAGE#*;}
+target=${target%%;*}
+printf 'avd.ini.encoding=UTF-8\npath=%s/sipp.avd\ntarget=%s\n' "$ANDROID_AVD_HOME" "$target" \
+  > "$ANDROID_AVD_HOME/sipp.ini"
 timeout 15 emulator -list-avds | grep -Fx sipp
 emulator -avd sipp -port 5554 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader \
   > "$RUNNER_TEMP/sipp-emulator.log" 2>&1 &
